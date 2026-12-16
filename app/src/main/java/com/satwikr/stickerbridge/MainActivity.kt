@@ -144,6 +144,13 @@ fun StickerBridgeApp() {
         }
     }
 
+    fun removeImportedPack(pack: StickerPackStore.Pack) {
+        if (StickerPackStore.delete(context, pack.id)) {
+            importedPacks = StickerPackStore.all(context)
+            importMessage = "Removed ${pack.name} from Sticker Bridge."
+        }
+    }
+
     fun persistLibrary() {
         preferences.edit().putStringSet("library_uris", library.map { it.toString() }.toSet()).apply()
     }
@@ -223,7 +230,7 @@ fun StickerBridgeApp() {
             0 -> CreateScreen(Modifier.padding(padding), selectedImage, generatedSticker, library.size,
                 isProcessing, processingMessage, ::pickImages, ::createSticker,
                 { generatedSticker?.let(::shareImage) }, { selectedTab = 1 },
-                importedPacks, ::addPackToWhatsApp, importMessage)
+                importedPacks, ::addPackToWhatsApp, ::removeImportedPack, importMessage)
             1 -> LibraryScreen(Modifier.padding(padding), library, ::pickImages,
                 { selectedImage = it; selectedTab = 0 }, {
                     library.remove(it)
@@ -253,6 +260,7 @@ private fun CreateScreen(
     onOpenLibrary: () -> Unit,
     importedPacks: List<StickerPackStore.Pack>,
     onAddPack: (StickerPackStore.Pack) -> Unit,
+    onRemovePack: (StickerPackStore.Pack) -> Unit,
     importMessage: String?
 ) {
     Column(modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -317,8 +325,13 @@ private fun CreateScreen(
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(pack.name, style = MaterialTheme.typography.titleMedium)
                     Text("${pack.stickers.size} stickers • ${if (pack.animated) "Animated WebP" else "Static WebP"}")
-                    Button(onClick = { onAddPack(pack) }, modifier = Modifier.fillMaxWidth()) {
-                        Text("Add to WhatsApp")
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = { onAddPack(pack) }, modifier = Modifier.weight(1f)) {
+                            Text("Add to WhatsApp")
+                        }
+                        Button(onClick = { onRemovePack(pack) }) {
+                            Text("Remove")
+                        }
                     }
                 }
             }
