@@ -510,7 +510,7 @@ private fun CreateScreen(
                 }
             }
         }
-        Text("Open a ZIP or share 3+ sticker images from Gemini or Files with Sticker Bridge. Animated WebP packs are supported; GIF/video conversion is not yet supported.",
+        Text("Open a ZIP or share 3+ sticker images from Gemini or Files with Sticker Bridge. Animated WebP and GIF stickers are supported; video conversion is not yet supported.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
