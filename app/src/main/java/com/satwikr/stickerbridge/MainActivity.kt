@@ -386,6 +386,7 @@ fun StickerBridgeApp() {
             )
         }
     }
+    }
 }
 
 @Composable
