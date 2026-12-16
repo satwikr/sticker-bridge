@@ -206,7 +206,7 @@ object StickerPackImporter {
                     require(animation.frameDurations.all { it >= 8 }) {
                         "Animated stickers must keep every frame on screen for at least 8 ms."
                     }
-                    require(animation.frameDurations.sum() <= 10_000) {
+                    require(animation.frameDurations.sumOf { it.toLong() } <= 10_000L) {
                         "An animated sticker cannot run longer than 10 seconds."
                     }
                     require(source.length() <= MAX_ANIMATED_STICKER_BYTES) {
@@ -251,7 +251,10 @@ object StickerPackImporter {
             require(File(directory, trayName).length() <= 50 * 1024) {
                 "The generated WhatsApp tray icon exceeds 50 KB."
             }
-            return StickerPackStore.Pack(id, name.take(64).ifBlank { "Imported stickers" },
+            val safePackName = name.filter {
+                it.isLetterOrDigit() || it in " _-.,'"
+            }.trim().take(128).ifBlank { "Imported stickers" }
+            return StickerPackStore.Pack(id, safePackName,
                 "Sticker Bridge", trayName, animated, accepted, System.currentTimeMillis().toString())
                 .also { StickerPackStore.save(context, it) }
         } catch (error: Throwable) {
