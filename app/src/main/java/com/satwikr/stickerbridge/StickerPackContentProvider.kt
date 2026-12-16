@@ -96,7 +96,7 @@ class StickerPackContentProvider : ContentProvider() {
         METADATA -> "vnd.android.cursor.dir/vnd.$authority.metadata"
         SINGLE_METADATA -> "vnd.android.cursor.item/vnd.$authority.metadata"
         STICKERS -> "vnd.android.cursor.dir/vnd.$authority.stickers"
-        ASSET -> "image/webp"
+        ASSET -> if (uri.lastPathSegment?.endsWith(".png", true) == true) "image/png" else "image/webp"
         else -> throw IllegalArgumentException("Unknown sticker provider URI: $uri")
     }
 
