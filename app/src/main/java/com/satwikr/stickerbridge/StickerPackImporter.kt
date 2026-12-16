@@ -54,7 +54,7 @@ object StickerPackImporter {
                 destination
             }
             val packs = mutableListOf<StickerPackStore.Pack>()
-            val chunks = partitionIntoPacks(files)
+            val chunks = StickerPackRules.partitionIntoPacks(files)
             require(chunks.size <= availableSlots) { "This import needs ${chunks.size} pack slots, but only ${availableSlots} are available." }
             for ((index, chunk) in chunks.withIndex()) {
                 val entries = chunk.map { Triple(it.name, it, listOf("🙂")) }
@@ -251,22 +251,6 @@ object StickerPackImporter {
         }
     }
 
-
-    private fun <T> partitionIntoPacks(items: List<T>): List<List<T>> {
-        val chunks = items.chunked(30).toMutableList()
-        if (chunks.size > 1 && chunks.last().size in 1..2) {
-            val tail = chunks.removeAt(chunks.lastIndex)
-            val previous = chunks.removeAt(chunks.lastIndex)
-            val move = 3 - tail.size
-            val split = previous.size - move
-            chunks += previous.take(split)
-            chunks += previous.drop(split) + tail
-        }
-        require(chunks.all { it.size in 3..30 }) {
-            "Each WhatsApp sticker pack must contain between 3 and 30 stickers."
-        }
-        return chunks
-    }
 
     private fun isAnimatedWebp(file: File): Boolean {
         if (!file.extension.equals("webp", true) || file.length() < 16) return false
