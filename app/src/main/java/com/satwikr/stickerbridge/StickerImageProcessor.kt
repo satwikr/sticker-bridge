@@ -2,7 +2,6 @@ package com.satwikr.stickerbridge
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Rect
@@ -24,11 +23,7 @@ object StickerImageProcessor {
     const val MAX_FILE_BYTES = 100 * 1024
 
     fun createStaticSticker(context: Context, source: Uri): File {
-        val input = context.contentResolver.openInputStream(source)
-            ?: error("Unable to open the selected image")
-
-        val decoded = input.use { BitmapFactory.decodeStream(it) }
-            ?: error("The selected file is not a supported image")
+        val decoded = StickerImageDecoder.decode(context, source)
 
         try {
             val outputBitmap = Bitmap.createBitmap(
