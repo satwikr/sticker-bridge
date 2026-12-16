@@ -139,8 +139,8 @@ fun StickerBridgeApp() {
         }
         if (sources.isNotEmpty()) {
             val imageSources = sources.filter { uri ->
-                (incoming?.type?.takeIf { sources.size == 1 } ?: context.contentResolver.getType(uri))
-                    ?.startsWith("image/") == true
+                incoming?.type?.startsWith("image/") == true ||
+                    context.contentResolver.getType(uri)?.startsWith("image/") == true
             }
             val zipSources = sources - imageSources.toSet()
             val imported = mutableListOf<StickerPackStore.Pack>()
@@ -172,6 +172,8 @@ fun StickerBridgeApp() {
                     val uri = Uri.fromFile(file)
                     if (!library.contains(uri)) library.add(0, uri)
                 }
+                selectedImage = copied.firstOrNull()?.let(Uri::fromFile)
+                selectedTab = 0
                 preferences.edit().putStringSet("library_uris", library.map { it.toString() }.toSet()).apply()
                 importMessage = "Added ${copied.size} image(s) to the library. Share at least 3 images together to build a WhatsApp pack."
             }
