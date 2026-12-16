@@ -104,13 +104,6 @@ fun StickerBridgeApp() {
         }
     }
 
-    LaunchedEffect(Unit) {
-        val saved = preferences.getStringSet("library_uris", emptySet()).orEmpty()
-        library.addAll(saved.map { Uri.parse(it) })
-        importedPacks = StickerPackStore.all(context)
-        cloudApiKey = CloudApiKeyVault.get(context).orEmpty()
-    }
-
     fun addPackToWhatsApp(pack: StickerPackStore.Pack) {
         val addIntent = Intent("com.whatsapp.intent.action.ENABLE_STICKER_PACK").apply {
             putExtra("sticker_pack_id", pack.id)
@@ -125,6 +118,11 @@ fun StickerBridgeApp() {
     }
 
     LaunchedEffect(Unit) {
+        val saved = preferences.getStringSet("library_uris", emptySet()).orEmpty()
+        library.addAll(saved.map { Uri.parse(it) })
+        importedPacks = StickerPackStore.all(context)
+        cloudApiKey = CloudApiKeyVault.get(context).orEmpty()
+
         val activity = context as? ComponentActivity
         val incoming = activity?.intent
         val sources: List<Uri> = when (incoming?.action) {
