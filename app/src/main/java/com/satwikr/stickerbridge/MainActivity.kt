@@ -38,6 +38,7 @@ import androidx.compose.material.icons.filled.Collections
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -50,6 +51,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -90,6 +92,7 @@ fun StickerBridgeApp() {
     var importedPacks by remember { mutableStateOf<List<StickerPackStore.Pack>>(emptyList()) }
     var importMessage by remember { mutableStateOf<String?>(null) }
     var cloudApiKey by remember { mutableStateOf("") }
+    var packToRemove by remember { mutableStateOf<StickerPackStore.Pack?>(null) }
     val scope = rememberCoroutineScope()
     val addPackLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -199,10 +202,15 @@ fun StickerBridgeApp() {
     }
 
     fun removeImportedPack(pack: StickerPackStore.Pack) {
+        packToRemove = pack
+    }
+
+    fun confirmRemoveImportedPack(pack: StickerPackStore.Pack) {
         if (StickerPackStore.delete(context, pack.id)) {
             importedPacks = StickerPackStore.all(context)
             importMessage = "Removed ${pack.name} from Sticker Bridge."
         }
+        packToRemove = null
     }
 
     fun persistLibrary() {
@@ -330,7 +338,8 @@ fun StickerBridgeApp() {
             .onFailure { processingMessage = "Could not securely save the API key." }
     }
 
-    Scaffold(
+    Box {
+        Scaffold(
         topBar = { TopAppBar(title = { Text("Sticker Bridge") }) },
         bottomBar = {
             NavigationBar {
@@ -360,6 +369,19 @@ fun StickerBridgeApp() {
                 selectedTab = 0
                 pickImages()
             })
+        }
+        packToRemove?.let { pack ->
+            AlertDialog(
+                onDismissRequest = { packToRemove = null },
+                title = { Text("Remove sticker pack?") },
+                text = { Text("Removing this pack from Sticker Bridge can make its existing WhatsApp copy unavailable. Continue?") },
+                confirmButton = {
+                    TextButton(onClick = { confirmRemoveImportedPack(pack) }) { Text("Remove") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { packToRemove = null }) { Text("Cancel") }
+                }
+            )
         }
     }
 }
