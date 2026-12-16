@@ -2,6 +2,7 @@ package com.satwikr.stickerbridge
 
 import android.content.Intent
 import android.net.Uri
+import java.io.File
 import android.os.Bundle
 import androidx.core.content.FileProvider
 import kotlinx.coroutines.Dispatchers
@@ -171,7 +172,7 @@ fun StickerBridgeApp() {
             1 -> LibraryScreen(Modifier.padding(padding), library, ::pickImages,
                 { selectedImage = it; selectedTab = 0 }, {
                     library.remove(it)
-                    if (it.scheme == "file") it.path?.let { path -> java.io.File(path).delete() }
+                    if (it.scheme == "file") it.path?.let { path -> File(path).delete() }
                     persistLibrary()
                     if (selectedImage == it) selectedImage = null
                 })
