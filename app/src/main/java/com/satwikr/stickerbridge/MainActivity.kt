@@ -83,6 +83,8 @@ fun StickerBridgeApp() {
     var generatedSticker by remember { mutableStateOf<Uri?>(null) }
     var isProcessing by remember { mutableStateOf(false) }
     var processingMessage by remember { mutableStateOf<String?>(null) }
+    var importedPacks by remember { mutableStateOf<List<StickerPackStore.Pack>>(emptyList()) }
+    var importMessage by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(Unit) {
@@ -235,7 +237,10 @@ private fun CreateScreen(
     onPick: () -> Unit,
     onCreateSticker: () -> Unit,
     onShare: () -> Unit,
-    onOpenLibrary: () -> Unit
+    onOpenLibrary: () -> Unit,
+    importedPacks: List<StickerPackStore.Pack>,
+    onAddPack: (StickerPackStore.Pack) -> Unit,
+    importMessage: String?
 ) {
     Column(modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("Create stickers", style = MaterialTheme.typography.headlineMedium)
