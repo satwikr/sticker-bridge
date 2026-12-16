@@ -196,8 +196,9 @@ fun StickerBridgeApp() {
             FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
         } else uri
         val send = Intent(Intent.ACTION_SEND).apply {
-            type = if (uri.scheme == "file") "image/webp"
-                else context.contentResolver.getType(uri) ?: "image/*"
+            type = if (uri.scheme == "file") {
+                if (uri.path?.endsWith(".png", true) == true) "image/png" else "image/webp"
+            } else context.contentResolver.getType(uri) ?: "image/*"
             putExtra(Intent.EXTRA_STREAM, shareUri)
             clipData = android.content.ClipData.newUri(context.contentResolver, "Sticker", shareUri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -245,7 +246,8 @@ fun StickerBridgeApp() {
                 if (!library.contains(stickerUri)) library.add(0, stickerUri)
                 persistLibrary()
                 generatedSticker = stickerUri
-                processingMessage = "Person cut-out created offline and saved. Select Create sticker to make a WhatsApp-sized sticker."
+                selectedImage = stickerUri
+                processingMessage = "Person cut-out created offline. Tap Create sticker to make the WhatsApp-sized version."
             }.onFailure { error ->
                 processingMessage = error.message ?: "Could not remove the background."
             }
@@ -274,7 +276,8 @@ fun StickerBridgeApp() {
                 if (!library.contains(stickerUri)) library.add(0, stickerUri)
                 persistLibrary()
                 generatedSticker = stickerUri
-                processingMessage = "Cloud cut-out saved. The source image was processed by remove.bg."
+                selectedImage = stickerUri
+                processingMessage = "Cloud cut-out saved. The source image was processed by remove.bg. Tap Create sticker to make the WhatsApp-sized version."
             }.onFailure { error ->
                 processingMessage = error.message ?: "Cloud background removal failed."
             }
