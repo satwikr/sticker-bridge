@@ -35,6 +35,7 @@ dependencies {
     implementation("io.coil-kt:coil-compose:2.7.0")
     implementation("com.google.mlkit:segmentation-selfie:16.0.0-beta6")
     implementation("androidx.exifinterface:exifinterface:1.3.7")
+    implementation("com.github.penfeizhou.android.animation:awebpencoder:3.0.5")
     testImplementation("junit:junit:4.13.2")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
