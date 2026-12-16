@@ -33,6 +33,7 @@ object StickerPackImporter {
         require(availableSlots > 0) { "Remove an existing pack before importing another." }
         val temp = File(context.cacheDir, "image-import-${UUID.randomUUID()}").apply { mkdirs() }
         val createdPackIds = mutableListOf<String>()
+        var totalImageBytes = 0L
         try {
             val files = sources.mapIndexed { index, uri ->
                 val destination = File(temp, "image_${index + 1}.img")
@@ -45,7 +46,8 @@ object StickerPackImporter {
                         val read = source.read(buffer)
                         if (read < 0) break
                         total += read
-                        require(total <= MAX_UNPACKED_BYTES) { "Shared images exceed the 50 MB import limit." }
+                        totalImageBytes += read
+                        require(totalImageBytes <= MAX_UNPACKED_BYTES) { "Shared images exceed the 50 MB total import limit." }
                         output.write(buffer, 0, read)
                     }
                 } }
