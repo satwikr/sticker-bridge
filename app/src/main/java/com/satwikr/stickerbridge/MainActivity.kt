@@ -163,6 +163,7 @@ fun StickerBridgeApp() {
                         val extension = when (mime) {
                             "image/png" -> "png"
                             "image/webp" -> "webp"
+                            "image/gif" -> "gif"
                             else -> "jpg"
                         }
                         val directory = File(context.filesDir, "library/imported").apply { mkdirs() }
@@ -245,8 +246,11 @@ fun StickerBridgeApp() {
             FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
         } else uri
         val send = Intent(Intent.ACTION_SEND).apply {
-            type = if (uri.scheme == "file") {
-                if (uri.path?.endsWith(".png", true) == true) "image/png" else "image/webp"
+            type = if (uri.scheme == "file") when {
+                uri.path?.endsWith(".png", true) == true -> "image/png"
+                uri.path?.endsWith(".gif", true) == true -> "image/gif"
+                uri.path?.endsWith(".jpg", true) == true || uri.path?.endsWith(".jpeg", true) == true -> "image/jpeg"
+                else -> "image/webp"
             } else context.contentResolver.getType(uri) ?: "image/*"
             putExtra(Intent.EXTRA_STREAM, shareUri)
             clipData = android.content.ClipData.newUri(context.contentResolver, "Sticker", shareUri)
