@@ -138,23 +138,60 @@ fun StickerBridgeApp() {
             else -> emptyList()
         }
         if (sources.isNotEmpty()) {
-            importMessage = "Importing ${sources.size} ZIP file(s)…"
+            val imageSources = sources.filter { uri ->
+                (incoming?.type?.takeIf { sources.size == 1 } ?: context.contentResolver.getType(uri))
+                    ?.startsWith("image/") == true
+            }
+            val zipSources = sources - imageSources.toSet()
             val imported = mutableListOf<StickerPackStore.Pack>()
             val failures = mutableListOf<String>()
-            for (source in sources) {
-                val result = runCatching {
-                    withContext(Dispatchers.IO) { StickerPackImporter.importZip(context, source) }
+            if (imageSources.size >= 3) {
+                importMessage = "Building a sticker pack from ${imageSources.size} shared images…"
+                runCatching {
+                    withContext(Dispatchers.IO) { StickerPackImporter.importImages(context, imageSources) }
+                }.onSuccess { imported.addAll(it) }
+                    .onFailure { failures += (it.message ?: "Could not build a pack from these images.") }
+            } else if (imageSources.isNotEmpty()) {
+                val copied = withContext(Dispatchers.IO) {
+                    imageSources.mapIndexed { index, uri ->
+                        val mime = context.contentResolver.getType(uri).orEmpty()
+                        val extension = when (mime) {
+                            "image/png" -> "png"
+                            "image/webp" -> "webp"
+                            else -> "jpg"
+                        }
+                        val directory = File(context.filesDir, "library/imported").apply { mkdirs() }
+                        val destination = File(directory, "shared-${System.currentTimeMillis()}-$index.$extension")
+                        context.contentResolver.openInputStream(uri)?.use { input ->
+                            destination.outputStream().use { input.copyTo(it) }
+                        } ?: error("Could not open the shared image.")
+                        destination
+                    }
                 }
-                result.onSuccess { imported.addAll(it) }
-                    .onFailure { failures += (it.message ?: "One ZIP could not be imported.") }
+                copied.forEach { file ->
+                    val uri = Uri.fromFile(file)
+                    if (!library.contains(uri)) library.add(0, uri)
+                }
+                preferences.edit().putStringSet("library_uris", library.map { it.toString() }.toSet()).apply()
+                importMessage = "Added ${copied.size} image(s) to the library. Share at least 3 images together to build a WhatsApp pack."
+            }
+            if (zipSources.isNotEmpty()) {
+                importMessage = "Importing ${zipSources.size} ZIP file(s)…"
+                for (source in zipSources) {
+                    val result = runCatching {
+                        withContext(Dispatchers.IO) { StickerPackImporter.importZip(context, source) }
+                    }
+                    result.onSuccess { imported.addAll(it) }
+                        .onFailure { failures += (it.message ?: "One ZIP could not be imported.") }
+                }
             }
             importedPacks = StickerPackStore.all(context)
             if (imported.isNotEmpty()) {
                 importMessage = "Ready: ${imported.size} new sticker pack(s). WhatsApp will ask you to confirm each pack." +
                     if (failures.isNotEmpty()) " Some files were skipped: ${failures.joinToString("; ")}" else ""
                 imported.firstOrNull()?.let { addPackToWhatsApp(it) }
-            } else {
-                importMessage = failures.firstOrNull() ?: "Could not import the selected ZIP file(s)."
+            } else if (failures.isNotEmpty()) {
+                importMessage = failures.joinToString("; ")
             }
         }
     }
