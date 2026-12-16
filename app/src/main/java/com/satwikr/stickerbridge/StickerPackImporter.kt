@@ -138,7 +138,7 @@ object StickerPackImporter {
                         val animated = sourcePack.optBoolean("animated_sticker_pack", false) ||
                             names.any { isAnimatedWebp(it.second) }
                         val packName = sourcePack.optString("name", "Imported stickers")
-                        for ((part, chunk) in partitionIntoPacks(names).withIndex()) {
+                        for ((part, chunk) in StickerPackRules.partitionIntoPacks(names).withIndex()) {
                             if (imported.size >= availableSlots) break
                             val pack = buildPack(context,
                                 if (part == 0) packName else "$packName ${part + 1}", chunk, animated)
@@ -162,7 +162,7 @@ object StickerPackImporter {
                 }
                 var packNumber = 0
                 for ((animated, group) in groups) {
-                    for (chunk in partitionIntoPacks(group)) {
+                    for (chunk in StickerPackRules.partitionIntoPacks(group)) {
                         if (imported.size >= availableSlots) break
                         val entries = chunk.map { file -> Triple(file.name, file, listOf("🙂")) }
                         packNumber++
