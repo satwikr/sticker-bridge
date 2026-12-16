@@ -196,12 +196,23 @@ object StickerPackImporter {
 
 
     private fun isAnimatedWebp(file: File): Boolean {
-        if (!file.extension.equals("webp", true) || file.length() !in 16..MAX_ANIMATED_STICKER_BYTES.toLong()) return false
-        val bytes = runCatching { file.readBytes() }.getOrNull() ?: return false
-        if (bytes.size < 16) return false
+        if (!file.extension.equals("webp", true) || file.length() < 16) return false
+        val bytes = ByteArray(64 * 1024)
+        val count = runCatching {
+            file.inputStream().use { input ->
+                var total = 0
+                while (total < bytes.size) {
+                    val read = input.read(bytes, total, bytes.size - total)
+                    if (read < 0) break
+                    total += read
+                }
+                total
+            }
+        }.getOrNull() ?: return false
+        if (count < 16) return false
         val header = String(bytes, 0, 12, Charsets.ISO_8859_1)
         return header.startsWith("RIFF") && header.endsWith("WEBP") &&
-            String(bytes, Charsets.ISO_8859_1).contains("ANIM")
+            String(bytes, 0, count, Charsets.ISO_8859_1).contains("ANIM")
     }
 
     private fun decodeSampled(file: File): Bitmap? {
