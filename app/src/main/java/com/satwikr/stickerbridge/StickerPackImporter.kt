@@ -149,8 +149,13 @@ object StickerPackImporter {
                     }
                 }
             } else {
-                val images = extractedFiles.filter { it.extension.lowercase() in
-                    setOf("png", "jpg", "jpeg", "webp") && !it.name.startsWith("tray", true) }
+                val images = extractedFiles.filter { file ->
+                    val originalName = file.name.substringAfter('_')
+                    originalName.substringAfterLast('.').lowercase() in setOf("png", "jpg", "jpeg", "webp") &&
+                        !originalName.startsWith("tray", true) &&
+                        !originalName.startsWith("._") &&
+                        !originalName.equals(".DS_Store", true)
+                }
                 require(images.size >= 3) {
                     "At least 3 sticker images are needed. ZIPs with contents.json are also supported."
                 }
