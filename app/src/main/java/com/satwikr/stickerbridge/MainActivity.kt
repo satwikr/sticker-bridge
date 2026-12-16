@@ -102,6 +102,7 @@ fun StickerBridgeApp() {
     LaunchedEffect(Unit) {
         val saved = preferences.getStringSet("library_uris", emptySet()).orEmpty()
         library.addAll(saved.map { Uri.parse(it) })
+        importedPacks = StickerPackStore.all(context)
     }
 
     fun addPackToWhatsApp(pack: StickerPackStore.Pack) {
@@ -134,8 +135,8 @@ fun StickerBridgeApp() {
                 withContext(Dispatchers.IO) { StickerPackImporter.importZip(context, source) }
             }
             result.onSuccess { packs ->
-                importedPacks = packs
-                importMessage = "Ready: ${packs.size} sticker pack(s). WhatsApp will ask you to confirm each pack."
+                importedPacks = StickerPackStore.all(context)
+                importMessage = "Ready: ${packs.size} new sticker pack(s). WhatsApp will ask you to confirm each pack."
                 packs.firstOrNull()?.let { addPackToWhatsApp(it) }
             }.onFailure { error ->
                 importMessage = error.message ?: "Could not import this ZIP file."
