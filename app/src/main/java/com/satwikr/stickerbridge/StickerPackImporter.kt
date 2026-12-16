@@ -101,13 +101,22 @@ object StickerPackImporter {
                 require(images.size >= 3) {
                     "At least 3 sticker images are needed. ZIPs with contents.json are also supported."
                 }
-                require(images.none(::isAnimatedWebp)) {
-                    "Animated WebP ZIPs need a WhatsApp contents.json manifest so their animation metadata can be preserved."
+                val groups = listOf(
+                    false to images.filterNot(::isAnimatedWebp),
+                    true to images.filter(::isAnimatedWebp)
+                ).filter { it.second.isNotEmpty() }
+                require(groups.all { it.second.size >= 3 }) {
+                    "Static and animated stickers cannot be mixed in one WhatsApp pack. Each type needs at least 3 stickers."
                 }
-                images.chunked(30).take(availableSlots).forEachIndexed { index, chunk ->
-                    val entries = chunk.map { file -> Triple(file.name, file, listOf("🙂")) }
-                    imported += buildPack(context, if (index == 0) "Imported stickers" else "Imported stickers ${index + 1}",
-                        entries, false)
+                var packNumber = 0
+                for ((animated, group) in groups) {
+                    for (chunk in group.chunked(30)) {
+                        if (imported.size >= availableSlots) break
+                        val entries = chunk.map { file -> Triple(file.name, file, listOf("🙂")) }
+                        packNumber++
+                        val packName = if (packNumber == 1) "Imported stickers" else "Imported stickers $packNumber"
+                        imported += buildPack(context, packName, entries, animated)
+                    }
                 }
             }
             require(imported.isNotEmpty()) {
