@@ -45,6 +45,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -63,6 +64,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import coil.compose.AsyncImage
 
 class MainActivity : ComponentActivity() {
@@ -85,6 +87,7 @@ fun StickerBridgeApp() {
     var processingMessage by remember { mutableStateOf<String?>(null) }
     var importedPacks by remember { mutableStateOf<List<StickerPackStore.Pack>>(emptyList()) }
     var importMessage by remember { mutableStateOf<String?>(null) }
+    var cloudApiKey by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
     val addPackLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -103,6 +106,7 @@ fun StickerBridgeApp() {
         val saved = preferences.getStringSet("library_uris", emptySet()).orEmpty()
         library.addAll(saved.map { Uri.parse(it) })
         importedPacks = StickerPackStore.all(context)
+        cloudApiKey = CloudApiKeyVault.get(context).orEmpty()
     }
 
     fun addPackToWhatsApp(pack: StickerPackStore.Pack) {
@@ -249,6 +253,41 @@ fun StickerBridgeApp() {
         }
     }
 
+    fun removeBackgroundCloud() {
+        val source = selectedImage ?: return
+        val key = CloudApiKeyVault.get(context)
+        if (key.isNullOrBlank()) {
+            processingMessage = "Save a remove.bg API key below before using cloud removal."
+            return
+        }
+        if (isProcessing) return
+        isProcessing = true
+        processingMessage = "Uploading image for cloud background removal…"
+        scope.launch {
+            val result = runCatching {
+                withContext(Dispatchers.IO) {
+                    CloudBackgroundRemovalProcessor.removeBackground(context, source, key)
+                }
+            }
+            result.onSuccess { file ->
+                val stickerUri = Uri.fromFile(file)
+                if (!library.contains(stickerUri)) library.add(0, stickerUri)
+                persistLibrary()
+                generatedSticker = stickerUri
+                processingMessage = "Cloud cut-out saved. The source image was processed by remove.bg."
+            }.onFailure { error ->
+                processingMessage = error.message ?: "Cloud background removal failed."
+            }
+            isProcessing = false
+        }
+    }
+
+    fun saveCloudApiKey() {
+        runCatching { CloudApiKeyVault.save(context, cloudApiKey.trim()) }
+            .onSuccess { processingMessage = if (cloudApiKey.isBlank()) "Cloud API key cleared." else "Cloud API key saved encrypted on this device." }
+            .onFailure { processingMessage = "Could not securely save the API key." }
+    }
+
     Scaffold(
         topBar = { TopAppBar(title = { Text("Sticker Bridge") }) },
         bottomBar = {
@@ -265,6 +304,7 @@ fun StickerBridgeApp() {
         when (selectedTab) {
             0 -> CreateScreen(Modifier.padding(padding), selectedImage, generatedSticker, library.size,
                 isProcessing, processingMessage, ::pickImages, ::createSticker, ::removeBackground,
+                cloudApiKey, { cloudApiKey = it }, ::saveCloudApiKey, ::removeBackgroundCloud,
                 { generatedSticker?.let(::shareImage) }, { selectedTab = 1 },
                 importedPacks, ::addPackToWhatsApp, ::removeImportedPack, importMessage)
             1 -> LibraryScreen(Modifier.padding(padding), library, ::pickImages,
@@ -293,6 +333,10 @@ private fun CreateScreen(
     onPick: () -> Unit,
     onCreateSticker: () -> Unit,
     onRemoveBackground: () -> Unit,
+    cloudApiKey: String,
+    onCloudApiKeyChange: (String) -> Unit,
+    onSaveCloudApiKey: () -> Unit,
+    onCloudRemoveBackground: () -> Unit,
     onShare: () -> Unit,
     onOpenLibrary: () -> Unit,
     importedPacks: List<StickerPackStore.Pack>,
@@ -329,6 +373,24 @@ private fun CreateScreen(
                     Text(processingMessage, style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.primary)
                 }
+                OutlinedTextField(
+                    value = cloudApiKey,
+                    onValueChange = onCloudApiKeyChange,
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Optional remove.bg API key") },
+                    placeholder = { Text("Enter API key for cloud removal") },
+                    visualTransformation = PasswordVisualTransformation(),
+                    singleLine = true
+                )
+                Button(onClick = onSaveCloudApiKey, modifier = Modifier.fillMaxWidth()) {
+                    Text("Save cloud API key securely")
+                }
+                Button(onClick = onCloudRemoveBackground, enabled = !isProcessing && selectedImage != null,
+                    modifier = Modifier.fillMaxWidth()) {
+                    Text("Cloud AI remove background (uploads image)")
+                }
+                Text("Cloud removal uses remove.bg and may consume paid API credits. The key is encrypted with Android Keystore. On-device person removal stays offline.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (generatedSticker != null) {
                     Text("Sticker preview", style = MaterialTheme.typography.titleMedium)
                     AsyncImage(model = generatedSticker, contentDescription = "Generated WebP sticker",
