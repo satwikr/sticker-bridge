@@ -135,7 +135,7 @@ object StickerPackImporter {
                     }
                     source.copyTo(File(directory, outputName), overwrite = true)
                 } else {
-                    val bitmap = BitmapFactory.decodeFile(source.absolutePath)
+                    val bitmap = decodeSampled(source)
                         ?: throw IllegalArgumentException("Could not decode ${source.name}.")
                     try {
                         val output = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888)
@@ -185,7 +185,8 @@ object StickerPackImporter {
             inPreferredConfig = Bitmap.Config.ARGB_8888
         })
     }
-\n    private fun encodeStatic(bitmap: Bitmap): ByteArray {
+
+    private fun encodeStatic(bitmap: Bitmap): ByteArray {
         for (quality in intArrayOf(95, 85, 75, 65, 55, 45, 35)) {
             val output = java.io.ByteArrayOutputStream()
             check(bitmap.compress(Bitmap.CompressFormat.WEBP, quality, output)) { "WebP encoding failed." }
