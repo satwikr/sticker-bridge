@@ -128,18 +128,20 @@ fun StickerBridgeApp() {
 
         val activity = context as? ComponentActivity
         val incoming = activity?.intent
+        val clipUris = (0 until (incoming?.clipData?.itemCount ?: 0))
+            .mapNotNull { index -> incoming?.clipData?.getItemAt(index)?.uri }
         val sources: List<Uri> = when (incoming?.action) {
             Intent.ACTION_VIEW -> listOfNotNull(incoming.data)
             Intent.ACTION_SEND -> {
                 @Suppress("DEPRECATION")
-                listOfNotNull(incoming.getParcelableExtra<Uri>(Intent.EXTRA_STREAM))
+                listOfNotNull(incoming.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)).ifEmpty { clipUris }
             }
             Intent.ACTION_SEND_MULTIPLE -> {
                 @Suppress("DEPRECATION")
-                incoming.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM).orEmpty()
+                incoming.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM).orEmpty().ifEmpty { clipUris }
             }
             else -> emptyList()
-        }
+        }.distinct()
         if (sources.isNotEmpty()) {
             val imageSources = sources.filter { uri ->
                 incoming?.type?.startsWith("image/") == true ||
