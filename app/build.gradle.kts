@@ -11,6 +11,8 @@ android {
         applicationId = "com.satwikr.stickerbridge"
         minSdk = 23
         targetSdk = 35
+        // This build is tailored to the user's Pixel 9 Pro XL (ARM64), avoiding unused emulator/32-bit native payloads.
+        ndk { abiFilters += listOf("arm64-v8a") }
         versionCode = 6
         versionName = "0.6.0"
     }
