@@ -36,7 +36,13 @@ object StickerPackImporter {
         var totalImageBytes = 0L
         try {
             val files = sources.mapIndexed { index, uri ->
-                val destination = File(temp, "image_${index + 1}.img")
+                val extension = when (context.contentResolver.getType(uri)) {
+                    "image/gif" -> "gif"
+                    "image/webp" -> "webp"
+                    "image/png" -> "png"
+                    else -> "jpg"
+                }
+                val destination = File(temp, "image_${index + 1}.$extension")
                 val input = context.contentResolver.openInputStream(uri)
                     ?: error("Could not open image ${index + 1}.")
                 input.use { source -> FileOutputStream(destination).use { output ->
@@ -53,12 +59,23 @@ object StickerPackImporter {
                 } }
                 destination
             }
+            val staticFiles = files.filterNot { it.extension.equals("gif", true) || isAnimatedWebp(it) }
+            val animatedFiles = files.filter { it.extension.equals("gif", true) || isAnimatedWebp(it) }
+            val groups = listOf(false to staticFiles, true to animatedFiles).filter { it.second.isNotEmpty() }
+            require(groups.all { it.second.size >= 3 }) {
+                "Static and animated images must be imported as separate packs, with at least 3 of each type."
+            }
+            val chunks = groups.flatMap { (animated, group) ->
+                StickerPackRules.partitionIntoPacks(group).map { animated to it }
+            }
+            require(chunks.size <= availableSlots) {
+                "This import needs ${chunks.size} pack slots, but only ${availableSlots} are available."
+            }
             val packs = mutableListOf<StickerPackStore.Pack>()
-            val chunks = StickerPackRules.partitionIntoPacks(files)
-            require(chunks.size <= availableSlots) { "This import needs ${chunks.size} pack slots, but only ${availableSlots} are available." }
-            for ((index, chunk) in chunks.withIndex()) {
+            for ((index, item) in chunks.withIndex()) {
+                val (animated, chunk) = item
                 val entries = chunk.map { Triple(it.name, it, listOf("🙂")) }
-                val pack = buildPack(context, if (index == 0) packName else "$packName ${index + 1}", entries, false)
+                val pack = buildPack(context, if (index == 0) packName else "$packName ${index + 1}", entries, animated)
                 packs += pack
                 createdPackIds += pack.id
             }
