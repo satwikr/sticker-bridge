@@ -86,6 +86,18 @@ fun StickerBridgeApp() {
     var importedPacks by remember { mutableStateOf<List<StickerPackStore.Pack>>(emptyList()) }
     var importMessage by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
+    val addPackLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val data = result.data
+        importMessage = when {
+            data?.getBooleanExtra("add_successful", false) == true -> "Sticker pack added to WhatsApp."
+            data?.getBooleanExtra("already_added", false) == true -> "This sticker pack is already in WhatsApp."
+            data?.hasExtra("validation_error") == true -> "WhatsApp rejected this sticker pack. Check its format and try again."
+            result.resultCode == android.app.Activity.RESULT_CANCELED -> "WhatsApp was closed or the add request was cancelled. You can try again below."
+            else -> "WhatsApp returned without confirming the pack was added."
+        }
+    }
 
     LaunchedEffect(Unit) {
         val saved = preferences.getStringSet("library_uris", emptySet()).orEmpty()
@@ -99,7 +111,7 @@ fun StickerBridgeApp() {
             putExtra("sticker_pack_name", pack.name)
         }
         try {
-            context.startActivity(addIntent)
+            addPackLauncher.launch(addIntent)
         } catch (_: android.content.ActivityNotFoundException) {
             importMessage = "WhatsApp was not found. Install WhatsApp, then tap Add to WhatsApp."
         }
