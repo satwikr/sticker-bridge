@@ -173,7 +173,19 @@ object StickerPackImporter {
         }
     }
 
-    private fun encodeStatic(bitmap: Bitmap): ByteArray {
+
+    private fun decodeSampled(file: File): Bitmap? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.absolutePath, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        var sample = 1
+        while (bounds.outWidth / sample > 2048 || bounds.outHeight / sample > 2048) sample *= 2
+        return BitmapFactory.decodeFile(file.absolutePath, BitmapFactory.Options().apply {
+            inSampleSize = sample
+            inPreferredConfig = Bitmap.Config.ARGB_8888
+        })
+    }
+\n    private fun encodeStatic(bitmap: Bitmap): ByteArray {
         for (quality in intArrayOf(95, 85, 75, 65, 55, 45, 35)) {
             val output = java.io.ByteArrayOutputStream()
             check(bitmap.compress(Bitmap.CompressFormat.WEBP, quality, output)) { "WebP encoding failed." }
