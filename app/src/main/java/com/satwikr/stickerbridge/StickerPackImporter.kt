@@ -137,7 +137,7 @@ object StickerPackImporter {
                     }
                     if (names.size >= 3) {
                         val animated = sourcePack.optBoolean("animated_sticker_pack", false) ||
-                            names.any { isAnimatedWebp(it.second) }
+                            names.any { it.second.extension.equals("gif", true) || isAnimatedWebp(it.second) }
                         val packName = sourcePack.optString("name", "Imported stickers")
                         for ((part, chunk) in StickerPackRules.partitionIntoPacks(names).withIndex()) {
                             if (imported.size >= availableSlots) break
@@ -151,7 +151,7 @@ object StickerPackImporter {
             } else {
                 val images = extractedFiles.filter { file ->
                     val originalName = file.name.substringAfter('_')
-                    originalName.substringAfterLast('.').lowercase() in setOf("png", "jpg", "jpeg", "webp") &&
+                    originalName.substringAfterLast('.').lowercase() in setOf("png", "jpg", "jpeg", "webp", "gif") &&
                         !originalName.startsWith("tray", true) &&
                         !originalName.startsWith("._") &&
                         !originalName.equals(".DS_Store", true)
@@ -160,8 +160,8 @@ object StickerPackImporter {
                     "At least 3 sticker images are needed. ZIPs with contents.json are also supported."
                 }
                 val groups = listOf(
-                    false to images.filterNot(::isAnimatedWebp),
-                    true to images.filter(::isAnimatedWebp)
+                    false to images.filterNot { it.extension.equals("gif", true) || isAnimatedWebp(it) },
+                    true to images.filter { it.extension.equals("gif", true) || isAnimatedWebp(it) }
                 ).filter { it.second.isNotEmpty() }
                 require(groups.all { it.second.size >= 3 }) {
                     "Static and animated stickers cannot be mixed in one WhatsApp pack. Each type needs at least 3 stickers."
@@ -206,23 +206,29 @@ object StickerPackImporter {
                 val source = entry.second
                 val outputName = "sticker_${index + 1}.webp"
                 if (animated) {
-                    val animation = animatedWebpInfo(source)
-                        ?: error("Animated packs must contain valid animated WebP files.")
-                    require(animation.frameDurations.all { it >= 8 }) {
-                        "Animated stickers must keep every frame on screen for at least 8 ms."
+                    val animatedSource = if (source.extension.equals("gif", true))
+                        AnimatedStickerProcessor.convertGifToWebp(context, source) else source
+                    try {
+                        val animation = animatedWebpInfo(animatedSource)
+                            ?: error("Animated stickers must be valid animated WebP or GIF files.")
+                        require(animation.frameDurations.all { it >= 8 }) {
+                            "Animated stickers must keep every frame on screen for at least 8 ms."
+                        }
+                        require(animation.frameDurations.sumOf { it.toLong() } <= 10_000L) {
+                            "An animated sticker cannot run longer than 10 seconds."
+                        }
+                        require(animatedSource.length() <= MAX_ANIMATED_STICKER_BYTES) {
+                            "Animated sticker ${index + 1} exceeds WhatsApp's 500 KB limit."
+                        }
+                        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                        BitmapFactory.decodeFile(animatedSource.absolutePath, bounds)
+                        require(bounds.outWidth == SIZE && bounds.outHeight == SIZE) {
+                            "Animated sticker ${index + 1} must be 512×512."
+                        }
+                        animatedSource.copyTo(File(directory, outputName), overwrite = true)
+                    } finally {
+                        if (animatedSource != source) animatedSource.delete()
                     }
-                    require(animation.frameDurations.sumOf { it.toLong() } <= 10_000L) {
-                        "An animated sticker cannot run longer than 10 seconds."
-                    }
-                    require(source.length() <= MAX_ANIMATED_STICKER_BYTES) {
-                        "Animated sticker ${index + 1} exceeds WhatsApp's 500 KB limit."
-                    }
-                    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                    BitmapFactory.decodeFile(source.absolutePath, bounds)
-                    require(bounds.outWidth == SIZE && bounds.outHeight == SIZE) {
-                        "Animated sticker ${index + 1} must be 512×512."
-                    }
-                    source.copyTo(File(directory, outputName), overwrite = true)
                 } else {
                     val bitmap = decodeSampled(source)
                         ?: throw IllegalArgumentException("Could not decode ${source.name}.")
