@@ -57,6 +57,11 @@ object StickerPackStore {
         File(directory, "pack.json").writeText(json.toString())
     }
 
+    fun delete(context: Context, id: String): Boolean {
+        val directory = packDirectory(context, id)
+        return directory.isDirectory && directory.canonicalFile.parentFile == root(context).canonicalFile && directory.deleteRecursively()
+    }
+
     fun asset(context: Context, id: String, name: String): File? {
         val pack = read(context, id) ?: return null
         if (name != pack.trayImageFile && pack.stickers.none { it.fileName == name }) return null
