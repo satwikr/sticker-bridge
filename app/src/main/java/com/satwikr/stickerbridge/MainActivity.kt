@@ -90,6 +90,45 @@ fun StickerBridgeApp() {
         library.addAll(saved.map { Uri.parse(it) })
     }
 
+    fun addPackToWhatsApp(pack: StickerPackStore.Pack) {
+        val addIntent = Intent("com.whatsapp.intent.action.ENABLE_STICKER_PACK").apply {
+            putExtra("sticker_pack_id", pack.id)
+            putExtra("sticker_pack_authority", context.packageName + StickerPackContentProvider.AUTHORITY_SUFFIX)
+            putExtra("sticker_pack_name", pack.name)
+        }
+        try {
+            context.startActivity(addIntent)
+        } catch (_: android.content.ActivityNotFoundException) {
+            importMessage = "WhatsApp was not found. Install WhatsApp, then tap Add to WhatsApp."
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        val activity = context as? ComponentActivity
+        val incoming = activity?.intent
+        val source = when (incoming?.action) {
+            Intent.ACTION_VIEW -> incoming.data
+            Intent.ACTION_SEND -> {
+                @Suppress("DEPRECATION")
+                incoming.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)
+            }
+            else -> null
+        }
+        if (source != null) {
+            importMessage = "Importing sticker pack from ZIP…"
+            val result = runCatching {
+                withContext(Dispatchers.IO) { StickerPackImporter.importZip(context, source) }
+            }
+            result.onSuccess { packs ->
+                importedPacks = packs
+                importMessage = "Ready: ${packs.size} sticker pack(s). WhatsApp will ask you to confirm each pack."
+                packs.firstOrNull()?.let { addPackToWhatsApp(it) }
+            }.onFailure { error ->
+                importMessage = error.message ?: "Could not import this ZIP file."
+            }
+        }
+    }
+
     fun persistLibrary() {
         preferences.edit().putStringSet("library_uris", library.map { it.toString() }.toSet()).apply()
     }
@@ -116,7 +155,7 @@ fun StickerBridgeApp() {
 
     fun shareImage(uri: Uri) {
         val shareUri = if (uri.scheme == "file") {
-            val file = uri.path?.let(::java.io.File) ?: return
+            val file = uri.path?.let { File(it) } ?: return
             FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
         } else uri
         val send = Intent(Intent.ACTION_SEND).apply {
@@ -168,7 +207,8 @@ fun StickerBridgeApp() {
         when (selectedTab) {
             0 -> CreateScreen(Modifier.padding(padding), selectedImage, generatedSticker, library.size,
                 isProcessing, processingMessage, ::pickImages, ::createSticker,
-                { generatedSticker?.let(::shareImage) }, { selectedTab = 1 })
+                { generatedSticker?.let(::shareImage) }, { selectedTab = 1 },
+                importedPacks, ::addPackToWhatsApp, importMessage)
             1 -> LibraryScreen(Modifier.padding(padding), library, ::pickImages,
                 { selectedImage = it; selectedTab = 0 }, {
                     library.remove(it)
@@ -247,6 +287,22 @@ private fun CreateScreen(
                     Text("$libraryCount saved images and stickers")
                 }
                 Button(onClick = onOpenLibrary) { Text("Open") }
+            }
+        }
+        if (importMessage != null) {
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Text(importMessage, modifier = Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+        importedPacks.forEach { pack ->
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(pack.name, style = MaterialTheme.typography.titleMedium)
+                    Text("${pack.stickers.size} stickers • ${if (pack.animated) "Animated WebP" else "Static WebP"}")
+                    Button(onClick = { onAddPack(pack) }, modifier = Modifier.fillMaxWidth()) {
+                        Text("Add to WhatsApp")
+                    }
+                }
             }
         }
         Text("This first converter fits the whole image on a transparent canvas. Background removal and WhatsApp pack import are still upcoming.",
