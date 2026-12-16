@@ -131,7 +131,8 @@ object StickerPackImporter {
                         val file = files[normalizedName] ?: files[fileName.substringAfterLast('/').lowercase()] ?: return@mapNotNull null
                         val emojisJson = item.optJSONArray("emojis")
                         val emojis = if (emojisJson == null) listOf("🙂") else
-                            (0 until emojisJson.length()).map { emojisJson.optString(it) }.filter { it.isNotBlank() }
+                            (0 until emojisJson.length()).map { emojisJson.optString(it) }
+                                .filter { it.isNotBlank() }.take(3)
                         Triple(fileName.substringAfterLast('/'), file, emojis.ifEmpty { listOf("🙂") })
                     }
                     if (names.size >= 3) {
@@ -200,8 +201,13 @@ object StickerPackImporter {
                 val source = entry.second
                 val outputName = "sticker_${index + 1}.webp"
                 if (animated) {
-                    require(isAnimatedWebp(source)) {
-                        "Animated packs must contain genuine animated WebP files. GIF/video conversion is not available in this importer yet."
+                    val animation = animatedWebpInfo(source)
+                        ?: error("Animated packs must contain valid animated WebP files.")
+                    require(animation.frameDurations.all { it >= 8 }) {
+                        "Animated stickers must keep every frame on screen for at least 8 ms."
+                    }
+                    require(animation.frameDurations.sum() <= 10_000) {
+                        "An animated sticker cannot run longer than 10 seconds."
                     }
                     require(source.length() <= MAX_ANIMATED_STICKER_BYTES) {
                         "Animated sticker ${index + 1} exceeds WhatsApp's 500 KB limit."
@@ -242,6 +248,9 @@ object StickerPackImporter {
                     check(tray.compress(Bitmap.CompressFormat.PNG, 100, it)) { "Tray image encoding failed." }
                 } } finally { if (tray !== first) tray.recycle() }
             } finally { first.recycle() }
+            require(File(directory, trayName).length() <= 50 * 1024) {
+                "The generated WhatsApp tray icon exceeds 50 KB."
+            }
             return StickerPackStore.Pack(id, name.take(64).ifBlank { "Imported stickers" },
                 "Sticker Bridge", trayName, animated, accepted, System.currentTimeMillis().toString())
                 .also { StickerPackStore.save(context, it) }
@@ -252,24 +261,39 @@ object StickerPackImporter {
     }
 
 
-    private fun isAnimatedWebp(file: File): Boolean {
-        if (!file.extension.equals("webp", true) || file.length() < 16) return false
-        val bytes = ByteArray(64 * 1024)
-        val count = runCatching {
-            file.inputStream().use { input ->
-                var total = 0
-                while (total < bytes.size) {
-                    val read = input.read(bytes, total, bytes.size - total)
-                    if (read < 0) break
-                    total += read
-                }
-                total
-            }
-        }.getOrNull() ?: return false
-        if (count < 16) return false
+    private data class AnimatedWebpInfo(val frameDurations: List<Int>)
+
+    private fun isAnimatedWebp(file: File): Boolean = animatedWebpInfo(file) != null
+
+    private fun animatedWebpInfo(file: File): AnimatedWebpInfo? {
+        if (!file.extension.equals("webp", true) ||
+            file.length() !in 30..MAX_ANIMATED_STICKER_BYTES.toLong()) return null
+        val bytes = runCatching { file.readBytes() }.getOrNull() ?: return null
+        if (bytes.size < 30) return null
         val header = String(bytes, 0, 12, Charsets.ISO_8859_1)
-        return header.startsWith("RIFF") && header.endsWith("WEBP") &&
-            String(bytes, 0, count, Charsets.ISO_8859_1).contains("ANIM")
+        if (!header.startsWith("RIFF") || !header.endsWith("WEBP")) return null
+        var position = 12
+        var hasAnimationControl = false
+        val durations = mutableListOf<Int>()
+        while (position + 8 <= bytes.size) {
+            val type = String(bytes, position, 4, Charsets.ISO_8859_1)
+            val chunkSize = (bytes[position + 4].toLong() and 0xff) or
+                ((bytes[position + 5].toLong() and 0xff) shl 8) or
+                ((bytes[position + 6].toLong() and 0xff) shl 16) or
+                ((bytes[position + 7].toLong() and 0xff) shl 24)
+            val payload = position + 8
+            if (chunkSize > bytes.size - payload) return null
+            if (type == "ANIM") hasAnimationControl = true
+            if (type == "ANMF") {
+                if (chunkSize < 16) return null
+                val duration = (bytes[payload + 12].toInt() and 0xff) or
+                    ((bytes[payload + 13].toInt() and 0xff) shl 8) or
+                    ((bytes[payload + 14].toInt() and 0xff) shl 16)
+                durations += duration
+            }
+            position = payload + chunkSize.toInt() + (chunkSize.toInt() and 1)
+        }
+        return if (hasAnimationControl && durations.size > 1) AnimatedWebpInfo(durations) else null
     }
 
     private fun decodeSampled(file: File): Bitmap? {
