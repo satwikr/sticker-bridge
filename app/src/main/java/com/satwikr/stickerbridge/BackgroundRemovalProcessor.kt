@@ -21,6 +21,9 @@ import kotlin.math.min
 object BackgroundRemovalProcessor {
     fun removePersonBackground(context: Context, source: Uri): File {
         val bitmap = StickerImageDecoder.decode(context, source)
+        require(bitmap.width >= 256 && bitmap.height >= 256) {
+            "Person background removal needs an image at least 256×256 pixels."
+        }
 
         val options = SelfieSegmenterOptions.Builder()
             .setDetectorMode(SelfieSegmenterOptions.SINGLE_IMAGE_MODE)
