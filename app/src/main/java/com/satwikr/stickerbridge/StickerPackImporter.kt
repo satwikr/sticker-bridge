@@ -20,6 +20,7 @@ import kotlin.math.min
  */
 object StickerPackImporter {
     private const val MAX_ENTRIES = 120
+    private const val MAX_PACKS = 10
     private const val MAX_UNPACKED_BYTES = 50L * 1024L * 1024L
     private const val MAX_STATIC_STICKER_BYTES = 100 * 1024
     private const val MAX_ANIMATED_STICKER_BYTES = 500 * 1024
@@ -62,6 +63,8 @@ object StickerPackImporter {
             }
             require(files.isNotEmpty()) { "No files were found in this ZIP." }
 
+            val availableSlots = (MAX_PACKS - StickerPackStore.all(context).size).coerceAtLeast(0)
+            require(availableSlots > 0) { "WhatsApp supports up to 10 sticker packs in one sticker app. Remove an existing pack before importing another." }
             val manifestFile = files.entries.firstOrNull { it.key == "contents.json" }?.value
             val manifest = manifestFile?.let { runCatching { JSONObject(it.readText()) }.getOrNull() }
             val manifestPacks = manifest?.optJSONArray("sticker_packs")
@@ -69,6 +72,7 @@ object StickerPackImporter {
 
             if (manifestPacks != null && manifestPacks.length() > 0) {
                 for (packIndex in 0 until manifestPacks.length()) {
+                    if (imported.size >= availableSlots) break
                     val sourcePack = manifestPacks.getJSONObject(packIndex)
                     val stickers = sourcePack.optJSONArray("stickers") ?: continue
                     val names = (0 until stickers.length()).mapNotNull { i ->
@@ -81,8 +85,10 @@ object StickerPackImporter {
                         Triple(fileName.substringAfterLast('/'), file, emojis.ifEmpty { listOf("🙂") })
                     }
                     if (names.size >= 3) {
+                        val animated = sourcePack.optBoolean("animated_sticker_pack", false) ||
+                            names.any { isAnimatedWebp(it.second) }
                         imported += buildPack(context, sourcePack.optString("name", "Imported stickers"),
-                            names, sourcePack.optBoolean("animated_sticker_pack", false))
+                            names, animated)
                     }
                 }
             } else {
@@ -92,7 +98,10 @@ object StickerPackImporter {
                 require(images.size >= 3) {
                     "At least 3 sticker images are needed. ZIPs with contents.json are also supported."
                 }
-                images.chunked(30).forEachIndexed { index, chunk ->
+                require(images.none(::isAnimatedWebp)) {
+                    "Animated WebP ZIPs need a WhatsApp contents.json manifest so their animation metadata can be preserved."
+                }
+                images.chunked(30).take(availableSlots).forEachIndexed { index, chunk ->
                     val entries = chunk.map { file -> Triple(file.name, file, listOf("🙂")) }
                     imported += buildPack(context, if (index == 0) "Imported stickers" else "Imported stickers ${index + 1}",
                         entries, false)
@@ -122,8 +131,8 @@ object StickerPackImporter {
                 val source = entry.second
                 val outputName = "sticker_${index + 1}.webp"
                 if (animated) {
-                    require(source.extension.equals("webp", true)) {
-                        "Animated packs must contain animated WebP files. GIF/video conversion is not available in this importer yet."
+                    require(isAnimatedWebp(source)) {
+                        "Animated packs must contain genuine animated WebP files. GIF/video conversion is not available in this importer yet."
                     }
                     require(source.length() <= MAX_ANIMATED_STICKER_BYTES) {
                         "Animated sticker ${index + 1} exceeds WhatsApp's 500 KB limit."
@@ -173,6 +182,15 @@ object StickerPackImporter {
         }
     }
 
+
+    private fun isAnimatedWebp(file: File): Boolean {
+        if (!file.extension.equals("webp", true) || file.length() !in 16..MAX_ANIMATED_STICKER_BYTES.toLong()) return false
+        val bytes = runCatching { file.readBytes() }.getOrNull() ?: return false
+        if (bytes.size < 16) return false
+        val header = String(bytes, 0, 12, Charsets.ISO_8859_1)
+        return header.startsWith("RIFF") && header.endsWith("WEBP") &&
+            String(bytes, Charsets.ISO_8859_1).contains("ANIM")
+    }
 
     private fun decodeSampled(file: File): Bitmap? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
