@@ -213,6 +213,30 @@ fun StickerBridgeApp() {
         }
     }
 
+    fun removeBackground() {
+        val source = selectedImage ?: return
+        if (isProcessing) return
+        isProcessing = true
+        processingMessage = "Removing person background on this device…"
+        scope.launch {
+            val result = runCatching {
+                withContext(Dispatchers.IO) {
+                    BackgroundRemovalProcessor.removePersonBackground(context, source)
+                }
+            }
+            result.onSuccess { file ->
+                val stickerUri = Uri.fromFile(file)
+                if (!library.contains(stickerUri)) library.add(0, stickerUri)
+                persistLibrary()
+                generatedSticker = stickerUri
+                processingMessage = "Person cut-out created offline and saved. Select Create sticker to make a WhatsApp-sized sticker."
+            }.onFailure { error ->
+                processingMessage = error.message ?: "Could not remove the background."
+            }
+            isProcessing = false
+        }
+    }
+
     Scaffold(
         topBar = { TopAppBar(title = { Text("Sticker Bridge") }) },
         bottomBar = {
@@ -228,7 +252,7 @@ fun StickerBridgeApp() {
     ) { padding ->
         when (selectedTab) {
             0 -> CreateScreen(Modifier.padding(padding), selectedImage, generatedSticker, library.size,
-                isProcessing, processingMessage, ::pickImages, ::createSticker,
+                isProcessing, processingMessage, ::pickImages, ::createSticker, ::removeBackground,
                 { generatedSticker?.let(::shareImage) }, { selectedTab = 1 },
                 importedPacks, ::addPackToWhatsApp, ::removeImportedPack, importMessage)
             1 -> LibraryScreen(Modifier.padding(padding), library, ::pickImages,
@@ -256,6 +280,7 @@ private fun CreateScreen(
     processingMessage: String?,
     onPick: () -> Unit,
     onCreateSticker: () -> Unit,
+    onRemoveBackground: () -> Unit,
     onShare: () -> Unit,
     onOpenLibrary: () -> Unit,
     importedPacks: List<StickerPackStore.Pack>,
@@ -265,7 +290,7 @@ private fun CreateScreen(
 ) {
     Column(modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("Create stickers", style = MaterialTheme.typography.headlineMedium)
-        Text("Choose a photo and convert it into a transparent 512×512 WebP sticker.")
+        Text("Choose a photo, remove a person's background with on-device AI, and create a transparent 512×512 WebP sticker.")
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (selectedImage != null) {
@@ -275,6 +300,9 @@ private fun CreateScreen(
                     Text("Original image", style = MaterialTheme.typography.titleMedium)
                     Button(onClick = onCreateSticker, enabled = !isProcessing, modifier = Modifier.fillMaxWidth()) {
                         Text(if (isProcessing) "Creating sticker…" else "Create sticker")
+                    }
+                    Button(onClick = onRemoveBackground, enabled = !isProcessing, modifier = Modifier.fillMaxWidth()) {
+                        Text(if (isProcessing) "Processing…" else "AI remove person background (offline)")
                     }
                 } else {
                     Box(Modifier.fillMaxWidth().height(220.dp).clip(RoundedCornerShape(16.dp))
