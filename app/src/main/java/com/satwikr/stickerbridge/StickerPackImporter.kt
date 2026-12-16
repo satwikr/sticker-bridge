@@ -1,0 +1,189 @@
+package com.satwikr.stickerbridge
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Rect
+import android.net.Uri
+import org.json.JSONObject
+import java.io.File
+import java.io.FileOutputStream
+import java.util.UUID
+import java.util.zip.ZipInputStream
+import kotlin.math.min
+
+/**
+ * Imports ZIP sticker packs locally. No source image is uploaded.
+ * Accepts a WhatsApp contents.json pack or a plain ZIP containing 3+ images.
+ */
+object StickerPackImporter {
+    private const val MAX_ENTRIES = 120
+    private const val MAX_UNPACKED_BYTES = 50L * 1024L * 1024L
+    private const val MAX_STATIC_STICKER_BYTES = 100 * 1024
+    private const val MAX_ANIMATED_STICKER_BYTES = 500 * 1024
+    private const val SIZE = 512
+
+    fun importZip(context: Context, source: Uri): List<StickerPackStore.Pack> {
+        val temp = File(context.cacheDir, "zip-import-${UUID.randomUUID()}").apply { mkdirs() }
+        try {
+            val files = linkedMapOf<String, File>()
+            var totalBytes = 0L
+            var count = 0
+            val input = context.contentResolver.openInputStream(source)
+                ?: error("Android could not open this ZIP file.")
+            ZipInputStream(input).use { zip ->
+                while (true) {
+                    val entry = zip.nextEntry ?: break
+                    count++
+                    require(count <= MAX_ENTRIES) { "This ZIP contains too many files." }
+                    val rawName = entry.name.replace('\\', '/')
+                    require(!rawName.startsWith("/") && rawName.split('/').none { it == ".." }) {
+                        "The ZIP contains an unsafe file path."
+                    }
+                    if (!entry.isDirectory) {
+                        val name = rawName.substringAfterLast('/').takeIf { it.isNotBlank() } ?: continue
+                        val destination = File(temp, "${count}_${safeName(name)}")
+                        FileOutputStream(destination).use { output ->
+                            val buffer = ByteArray(8192)
+                            while (true) {
+                                val read = zip.read(buffer)
+                                if (read < 0) break
+                                totalBytes += read
+                                require(totalBytes <= MAX_UNPACKED_BYTES) { "The uncompressed ZIP is larger than 50 MB." }
+                                output.write(buffer, 0, read)
+                            }
+                        }
+                        files[name.lowercase()] = destination
+                    }
+                    zip.closeEntry()
+                }
+            }
+            require(files.isNotEmpty()) { "No files were found in this ZIP." }
+
+            val manifestFile = files.entries.firstOrNull { it.key == "contents.json" }?.value
+            val manifest = manifestFile?.let { runCatching { JSONObject(it.readText()) }.getOrNull() }
+            val manifestPacks = manifest?.optJSONArray("sticker_packs")
+            val imported = mutableListOf<StickerPackStore.Pack>()
+
+            if (manifestPacks != null && manifestPacks.length() > 0) {
+                for (packIndex in 0 until manifestPacks.length()) {
+                    val sourcePack = manifestPacks.getJSONObject(packIndex)
+                    val stickers = sourcePack.optJSONArray("stickers") ?: continue
+                    val names = (0 until stickers.length()).mapNotNull { i ->
+                        val item = stickers.optJSONObject(i) ?: return@mapNotNull null
+                        val fileName = item.optString("image_file").takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                        val file = files[fileName.substringAfterLast('/').lowercase()] ?: return@mapNotNull null
+                        val emojisJson = item.optJSONArray("emojis")
+                        val emojis = if (emojisJson == null) listOf("🙂") else
+                            (0 until emojisJson.length()).map { emojisJson.optString(it) }.filter { it.isNotBlank() }
+                        Triple(fileName.substringAfterLast('/'), file, emojis.ifEmpty { listOf("🙂") })
+                    }
+                    if (names.size >= 3) {
+                        imported += buildPack(context, sourcePack.optString("name", "Imported stickers"),
+                            names, sourcePack.optBoolean("animated_sticker_pack", false))
+                    }
+                }
+            } else {
+                val images = files.filterKeys { it.substringAfterLast('.').lowercase() in
+                    setOf("png", "jpg", "jpeg", "webp") && !it.startsWith("tray") }
+                    .values.toList()
+                require(images.size >= 3) {
+                    "At least 3 sticker images are needed. ZIPs with contents.json are also supported."
+                }
+                images.chunked(30).forEachIndexed { index, chunk ->
+                    val entries = chunk.map { file -> Triple(file.name, file, listOf("🙂")) }
+                    imported += buildPack(context, if (index == 0) "Imported stickers" else "Imported stickers ${index + 1}",
+                        entries, false)
+                }
+            }
+            require(imported.isNotEmpty()) {
+                "No valid packs were found. Each WhatsApp pack needs at least 3 supported stickers."
+            }
+            return imported
+        } finally {
+            temp.deleteRecursively()
+        }
+    }
+
+    private fun buildPack(
+        context: Context,
+        name: String,
+        entries: List<Triple<String, File, List<String>>>,
+        animated: Boolean
+    ): StickerPackStore.Pack {
+        require(entries.size <= 30) { "A WhatsApp pack can contain at most 30 stickers." }
+        val id = UUID.randomUUID().toString().replace("-", "").take(20)
+        val directory = StickerPackStore.packDirectory(context, id).apply { mkdirs() }
+        val accepted = mutableListOf<StickerPackStore.Sticker>()
+        try {
+            entries.forEachIndexed { index, entry ->
+                val source = entry.second
+                val outputName = "sticker_${index + 1}.webp"
+                if (animated) {
+                    require(source.extension.equals("webp", true)) {
+                        "Animated packs must contain animated WebP files. GIF/video conversion is not available in this importer yet."
+                    }
+                    require(source.length() <= MAX_ANIMATED_STICKER_BYTES) {
+                        "Animated sticker ${index + 1} exceeds WhatsApp's 500 KB limit."
+                    }
+                    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    BitmapFactory.decodeFile(source.absolutePath, bounds)
+                    require(bounds.outWidth == SIZE && bounds.outHeight == SIZE) {
+                        "Animated sticker ${index + 1} must be 512×512."
+                    }
+                    source.copyTo(File(directory, outputName), overwrite = true)
+                } else {
+                    val bitmap = BitmapFactory.decodeFile(source.absolutePath)
+                        ?: throw IllegalArgumentException("Could not decode ${source.name}.")
+                    try {
+                        val output = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888)
+                        try {
+                            val scale = min(SIZE.toFloat() / bitmap.width, SIZE.toFloat() / bitmap.height)
+                            val width = (bitmap.width * scale).toInt().coerceAtLeast(1)
+                            val height = (bitmap.height * scale).toInt().coerceAtLeast(1)
+                            Canvas(output).drawBitmap(bitmap, null,
+                                Rect((SIZE - width) / 2, (SIZE - height) / 2,
+                                    (SIZE + width) / 2, (SIZE + height) / 2),
+                                Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+                            val encoded = encodeStatic(output)
+                            FileOutputStream(File(directory, outputName)).use { it.write(encoded) }
+                        } finally { output.recycle() }
+                    } finally { bitmap.recycle() }
+                }
+                accepted += StickerPackStore.Sticker(outputName, entry.third, "Sticker ${index + 1}")
+            }
+            require(accepted.size >= 3) { "A WhatsApp pack needs at least 3 valid stickers." }
+            val trayName = "tray.png"
+            val first = BitmapFactory.decodeFile(File(directory, accepted.first().fileName).absolutePath)
+                ?: error("Could not create a tray image.")
+            try {
+                val tray = Bitmap.createScaledBitmap(first, 96, 96, true)
+                try { FileOutputStream(File(directory, trayName)).use {
+                    check(tray.compress(Bitmap.CompressFormat.PNG, 100, it)) { "Tray image encoding failed." }
+                } } finally { if (tray !== first) tray.recycle() }
+            } finally { first.recycle() }
+            return StickerPackStore.Pack(id, name.take(64).ifBlank { "Imported stickers" },
+                "Sticker Bridge", trayName, animated, accepted, System.currentTimeMillis().toString())
+                .also { StickerPackStore.save(context, it) }
+        } catch (error: Throwable) {
+            directory.deleteRecursively()
+            throw error
+        }
+    }
+
+    private fun encodeStatic(bitmap: Bitmap): ByteArray {
+        for (quality in intArrayOf(95, 85, 75, 65, 55, 45, 35)) {
+            val output = java.io.ByteArrayOutputStream()
+            check(bitmap.compress(Bitmap.CompressFormat.WEBP, quality, output)) { "WebP encoding failed." }
+            val bytes = output.toByteArray()
+            if (bytes.size <= MAX_STATIC_STICKER_BYTES) return bytes
+        }
+        error("A sticker could not be compressed below 100 KB.")
+    }
+
+    private fun safeName(value: String): String =
+        value.substringAfterLast('/').filter { it.isLetterOrDigit() || it == '.' || it == '_' || it == '-' }
+            .take(100).ifBlank { "file" }
+}
