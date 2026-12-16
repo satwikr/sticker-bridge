@@ -1,27 +1,39 @@
 # Sticker Bridge
 
-A reusable Android workspace for preparing sticker packs and exporting them to WhatsApp.
+Sticker Bridge is an Android app for turning sticker images and ZIP packs into WhatsApp-compatible sticker packs, with a low-step import flow from Gemini and other Android apps.
 
-## Current milestone
+## Implemented
 
-This repository currently contains the Android app foundation and a GitHub Actions workflow that builds a debug APK in the cloud. Sticker editing, animated sticker processing, pack persistence, AI integrations, and WhatsApp pack export are the next implementation milestones.
+- Open ZIP files from Android apps using **Open with Sticker Bridge**.
+- Receive one or multiple ZIPs and shared images.
+- Import WhatsApp-style `contents.json` sticker packs and ordinary ZIPs containing PNG, JPEG, or WebP images.
+- Import three or more shared images directly as a sticker pack.
+- Convert static images to transparent 512×512 WebP stickers under WhatsApp's 100 KB limit.
+- Preserve supported animated WebP files in animated packs.
+- Enforce WhatsApp pack sizes and separate static from animated stickers.
+- Store packs locally and expose them through the WhatsApp sticker ContentProvider contract.
+- Launch WhatsApp's official add-pack confirmation flow.
+- Offline person-background removal using Google's bundled ML Kit selfie segmentation.
+- Optional cloud background removal through remove.bg. The user supplies an API key, which is encrypted using Android Keystore. Cloud use uploads the selected image and may consume paid API credits.
+- Image decoding is downsampled and EXIF-aware to reduce memory use with large phone photos.
 
-## Build an APK without a computer
+## Current limitations
 
-1. Open the repository on the phone: https://github.com/satwikr/sticker-bridge
-2. Open the **Actions** tab.
-3. Select **Android APK**.
-4. Tap **Run workflow** and confirm.
-5. Open the completed workflow run.
-6. Download the **sticker-bridge-debug-apk** artifact.
-7. Extract the downloaded ZIP and install the APK on the Pixel.
+- GIF and video to animated WebP conversion is not implemented; animated WebP input is supported.
+- On-device segmentation targets people, not arbitrary objects.
+- The cloud option uses remove.bg, not a Gemini model. It requires a separate remove.bg API key.
+- AI text-to-sticker generation is not implemented.
+- WhatsApp acceptance and the complete Gemini-to-WhatsApp flow still require a real-device test.
 
-The first build also runs automatically after commits to the main branch.
+## Build in GitHub Actions
 
-## Development
+The `Android APK` workflow runs unit tests and builds a debug APK on pushes to `main`. It uploads the APK as `sticker-bridge-debug-apk` for 90 days.
 
-- Kotlin
-- Jetpack Compose
-- Minimum Android version: Android 6.0 (API 23)
-- Target SDK: 35
-- CI build: GitHub Actions
+No local computer is needed to build the APK. Open the repository's **Actions** tab on a phone to inspect completed runs and download the artifact.
+
+## Stack
+
+- Kotlin, Jetpack Compose
+- Android min SDK 23, target SDK 35
+- Google ML Kit Selfie Segmentation (bundled)
+- GitHub Actions, Gradle 8.9, Java 17
