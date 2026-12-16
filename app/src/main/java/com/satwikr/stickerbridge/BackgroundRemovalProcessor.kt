@@ -2,7 +2,6 @@ package com.satwikr.stickerbridge
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.net.Uri
 import com.google.android.gms.tasks.Tasks
 import com.google.mlkit.vision.common.InputImage
@@ -21,20 +20,7 @@ import kotlin.math.min
  */
 object BackgroundRemovalProcessor {
     fun removePersonBackground(context: Context, source: Uri): File {
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        context.contentResolver.openInputStream(source)?.use {
-            BitmapFactory.decodeStream(it, null, bounds)
-        } ?: error("Unable to open the selected image.")
-        require(bounds.outWidth > 0 && bounds.outHeight > 0) { "Unsupported image format." }
-
-        var sample = 1
-        while (bounds.outWidth / sample > 2048 || bounds.outHeight / sample > 2048) sample *= 2
-        val bitmap = context.contentResolver.openInputStream(source)?.use {
-            BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply {
-                inSampleSize = sample
-                inPreferredConfig = Bitmap.Config.ARGB_8888
-            })
-        } ?: error("Could not decode the selected image.")
+        val bitmap = StickerImageDecoder.decode(context, source)
 
         val options = SelfieSegmenterOptions.Builder()
             .setDetectorMode(SelfieSegmenterOptions.SINGLE_IMAGE_MODE)
