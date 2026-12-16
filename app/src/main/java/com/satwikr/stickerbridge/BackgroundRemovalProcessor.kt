@@ -43,7 +43,7 @@ object BackgroundRemovalProcessor {
                 bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
                 val maskPixels = FloatArray(maskWidth * maskHeight)
                 mask.rewind()
-                for (index in maskPixels.indices) maskPixels[index] = mask.float
+                for (index in maskPixels.indices) maskPixels[index] = mask.getFloat()
                 for (y in 0 until bitmap.height) {
                     val my = min(maskHeight - 1, y * maskHeight / bitmap.height)
                     for (x in 0 until bitmap.width) {
