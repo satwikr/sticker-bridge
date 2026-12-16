@@ -30,6 +30,7 @@ object StickerPackImporter {
         val temp = File(context.cacheDir, "zip-import-${UUID.randomUUID()}").apply { mkdirs() }
         try {
             val files = linkedMapOf<String, File>()
+            val extractedFiles = mutableListOf<File>()
             var totalBytes = 0L
             var count = 0
             val input = context.contentResolver.openInputStream(source)
@@ -56,7 +57,9 @@ object StickerPackImporter {
                                 output.write(buffer, 0, read)
                             }
                         }
-                        files[name.lowercase()] = destination
+                        extractedFiles += destination
+                        files[rawName.lowercase()] = destination
+                        files.putIfAbsent(name.lowercase(), destination)
                     }
                     zip.closeEntry()
                 }
@@ -65,7 +68,7 @@ object StickerPackImporter {
 
             val availableSlots = (MAX_PACKS - StickerPackStore.all(context).size).coerceAtLeast(0)
             require(availableSlots > 0) { "WhatsApp supports up to 10 sticker packs in one sticker app. Remove an existing pack before importing another." }
-            val manifestFile = files.entries.firstOrNull { it.key == "contents.json" }?.value
+            val manifestFile = files.entries.firstOrNull { it.key.substringAfterLast('/') == "contents.json" }?.value
             val manifest = manifestFile?.let { runCatching { JSONObject(it.readText()) }.getOrNull() }
             val manifestPacks = manifest?.optJSONArray("sticker_packs")
             val imported = mutableListOf<StickerPackStore.Pack>()
@@ -78,7 +81,8 @@ object StickerPackImporter {
                     val names = (0 until stickers.length()).mapNotNull { i ->
                         val item = stickers.optJSONObject(i) ?: return@mapNotNull null
                         val fileName = item.optString("image_file").takeIf { it.isNotBlank() } ?: return@mapNotNull null
-                        val file = files[fileName.substringAfterLast('/').lowercase()] ?: return@mapNotNull null
+                        val normalizedName = fileName.replace('\\', '/').lowercase()
+                        val file = files[normalizedName] ?: files[fileName.substringAfterLast('/').lowercase()] ?: return@mapNotNull null
                         val emojisJson = item.optJSONArray("emojis")
                         val emojis = if (emojisJson == null) listOf("🙂") else
                             (0 until emojisJson.length()).map { emojisJson.optString(it) }.filter { it.isNotBlank() }
@@ -92,9 +96,8 @@ object StickerPackImporter {
                     }
                 }
             } else {
-                val images = files.filterKeys { it.substringAfterLast('.').lowercase() in
-                    setOf("png", "jpg", "jpeg", "webp") && !it.startsWith("tray") }
-                    .values.toList()
+                val images = extractedFiles.filter { it.extension.lowercase() in
+                    setOf("png", "jpg", "jpeg", "webp") && !it.name.startsWith("tray", true) }
                 require(images.size >= 3) {
                     "At least 3 sticker images are needed. ZIPs with contents.json are also supported."
                 }
