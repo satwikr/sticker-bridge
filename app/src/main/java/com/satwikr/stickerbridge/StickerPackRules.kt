@@ -1,0 +1,20 @@
+package com.satwikr.stickerbridge
+
+/** Pure WhatsApp sticker-pack sizing rules, kept separate so they can be unit tested. */
+internal object StickerPackRules {
+    fun <T> partitionIntoPacks(items: List<T>): List<List<T>> {
+        val chunks = items.chunked(30).toMutableList()
+        if (chunks.size > 1 && chunks.last().size in 1..2) {
+            val tail = chunks.removeAt(chunks.lastIndex)
+            val previous = chunks.removeAt(chunks.lastIndex)
+            val move = 3 - tail.size
+            val split = previous.size - move
+            chunks += previous.take(split)
+            chunks += previous.drop(split) + tail
+        }
+        require(chunks.all { it.size in 3..30 }) {
+            "Each WhatsApp sticker pack must contain between 3 and 30 stickers."
+        }
+        return chunks
+    }
+}
