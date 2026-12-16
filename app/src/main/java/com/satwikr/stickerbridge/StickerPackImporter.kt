@@ -26,6 +26,32 @@ object StickerPackImporter {
     private const val MAX_ANIMATED_STICKER_BYTES = 500 * 1024
     private const val SIZE = 512
 
+    fun importImages(context: Context, sources: List<Uri>, packName: String = "Imported images"): List<StickerPackStore.Pack> {
+        require(sources.size >= 3) { "Select at least 3 images to make a WhatsApp sticker pack." }
+        val availableSlots = (MAX_PACKS - StickerPackStore.all(context).size).coerceAtLeast(0)
+        require(availableSlots > 0) { "Remove an existing pack before importing another." }
+        val temp = File(context.cacheDir, "image-import-${UUID.randomUUID()}").apply { mkdirs() }
+        try {
+            val files = sources.mapIndexed { index, uri ->
+                val destination = File(temp, "image_${index + 1}.img")
+                val input = context.contentResolver.openInputStream(uri)
+                    ?: error("Could not open image ${index + 1}.")
+                input.use { source -> FileOutputStream(destination).use { source.copyTo(it) } }
+                destination
+            }
+            val packs = mutableListOf<StickerPackStore.Pack>()
+            for ((index, chunk) in files.chunked(30).withIndex()) {
+                if (packs.size >= availableSlots) break
+                val entries = chunk.map { Triple(it.name, it, listOf("🙂")) }
+                packs += buildPack(context,
+                    if (index == 0) packName else "$packName ${index + 1}", entries, false)
+            }
+            return packs
+        } finally {
+            temp.deleteRecursively()
+        }
+    }
+
     fun importZip(context: Context, source: Uri): List<StickerPackStore.Pack> {
         val temp = File(context.cacheDir, "zip-import-${UUID.randomUUID()}").apply { mkdirs() }
         try {
