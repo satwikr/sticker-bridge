@@ -305,7 +305,7 @@ private fun CreateScreen(
                 }
             }
         }
-        Text("This first converter fits the whole image on a transparent canvas. Background removal and WhatsApp pack import are still upcoming.",
+        Text("Open a sticker ZIP from Gemini or Files with Sticker Bridge to prepare and add its pack to WhatsApp. Background removal and GIF/video conversion are still in development.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
