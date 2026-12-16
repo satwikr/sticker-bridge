@@ -3,6 +3,10 @@ package com.satwikr.stickerbridge
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import androidx.core.content.FileProvider
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -49,6 +53,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -74,6 +79,10 @@ fun StickerBridgeApp() {
     val library = remember { mutableStateListOf<Uri>() }
     var selectedTab by remember { mutableIntStateOf(0) }
     var selectedImage by remember { mutableStateOf<Uri?>(null) }
+    var generatedSticker by remember { mutableStateOf<Uri?>(null) }
+    var isProcessing by remember { mutableStateOf(false) }
+    var processingMessage by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
 
     LaunchedEffect(Unit) {
         val saved = preferences.getStringSet("library_uris", emptySet()).orEmpty()
@@ -105,12 +114,41 @@ fun StickerBridgeApp() {
     }
 
     fun shareImage(uri: Uri) {
+        val shareUri = if (uri.scheme == "file") {
+            val file = uri.path?.let(::java.io.File) ?: return
+            FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+        } else uri
         val send = Intent(Intent.ACTION_SEND).apply {
-            type = "image/*"
-            putExtra(Intent.EXTRA_STREAM, uri)
+            type = "image/webp"
+            putExtra(Intent.EXTRA_STREAM, shareUri)
+            clipData = android.content.ClipData.newUri(context.contentResolver, "Sticker", shareUri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        context.startActivity(Intent.createChooser(send, "Share sticker image"))
+        context.startActivity(Intent.createChooser(send, "Share sticker"))
+    }
+
+    fun createSticker() {
+        val source = selectedImage ?: return
+        if (isProcessing) return
+        isProcessing = true
+        processingMessage = "Creating 512×512 WebP sticker…"
+        scope.launch {
+            val result = runCatching {
+                withContext(Dispatchers.IO) {
+                    StickerImageProcessor.createStaticSticker(context, source)
+                }
+            }
+            result.onSuccess { file ->
+                val stickerUri = Uri.fromFile(file)
+                if (!library.contains(stickerUri)) library.add(0, stickerUri)
+                persistLibrary()
+                generatedSticker = stickerUri
+                processingMessage = "Sticker created and saved to your library."
+            }.onFailure { error ->
+                processingMessage = error.message ?: "Could not create this sticker."
+            }
+            isProcessing = false
+        }
     }
 
     Scaffold(
@@ -127,11 +165,13 @@ fun StickerBridgeApp() {
         }
     ) { padding ->
         when (selectedTab) {
-            0 -> CreateScreen(Modifier.padding(padding), selectedImage, library.size, ::pickImages,
-                { selectedImage?.let(::shareImage) }, { selectedTab = 1 })
+            0 -> CreateScreen(Modifier.padding(padding), selectedImage, generatedSticker, library.size,
+                isProcessing, processingMessage, ::pickImages, ::createSticker,
+                { generatedSticker?.let(::shareImage) }, { selectedTab = 1 })
             1 -> LibraryScreen(Modifier.padding(padding), library, ::pickImages,
                 { selectedImage = it; selectedTab = 0 }, {
                     library.remove(it)
+                    if (it.scheme == "file") it.path?.let { path -> java.io.File(path).delete() }
                     persistLibrary()
                     if (selectedImage == it) selectedImage = null
                 })
@@ -147,32 +187,49 @@ fun StickerBridgeApp() {
 private fun CreateScreen(
     modifier: Modifier,
     selectedImage: Uri?,
+    generatedSticker: Uri?,
     libraryCount: Int,
+    isProcessing: Boolean,
+    processingMessage: String?,
     onPick: () -> Unit,
+    onCreateSticker: () -> Unit,
     onShare: () -> Unit,
     onOpenLibrary: () -> Unit
 ) {
     Column(modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("Create stickers", style = MaterialTheme.typography.headlineMedium)
-        Text("Choose images from the phone, preview them, and keep them in the local sticker library.")
+        Text("Choose a photo and convert it into a transparent 512×512 WebP sticker.")
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (selectedImage != null) {
-                    AsyncImage(model = selectedImage, contentDescription = "Selected sticker image",
-                        modifier = Modifier.fillMaxWidth().height(280.dp).clip(RoundedCornerShape(16.dp)),
+                    AsyncImage(model = selectedImage, contentDescription = "Selected source image",
+                        modifier = Modifier.fillMaxWidth().height(220.dp).clip(RoundedCornerShape(16.dp)),
                         contentScale = ContentScale.Fit)
-                    Text("Image preview", style = MaterialTheme.typography.titleMedium)
-                    Button(onClick = onShare, modifier = Modifier.fillMaxWidth()) {
-                        Icon(Icons.Default.Share, contentDescription = null)
-                        Text("  Share image")
+                    Text("Original image", style = MaterialTheme.typography.titleMedium)
+                    Button(onClick = onCreateSticker, enabled = !isProcessing, modifier = Modifier.fillMaxWidth()) {
+                        Text(if (isProcessing) "Creating sticker…" else "Create sticker")
                     }
                 } else {
                     Box(Modifier.fillMaxWidth().height(220.dp).clip(RoundedCornerShape(16.dp))
                         .background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Icon(Icons.Default.Image, contentDescription = null, modifier = Modifier.size(44.dp))
-                            Text("Your preview appears here")
+                            Text("Choose a photo to get started")
                         }
+                    }
+                }
+                if (processingMessage != null) {
+                    Text(processingMessage, style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.primary)
+                }
+                if (generatedSticker != null) {
+                    Text("Sticker preview", style = MaterialTheme.typography.titleMedium)
+                    AsyncImage(model = generatedSticker, contentDescription = "Generated WebP sticker",
+                        modifier = Modifier.fillMaxWidth().height(220.dp).clip(RoundedCornerShape(16.dp)),
+                        contentScale = ContentScale.Fit)
+                    Button(onClick = onShare, modifier = Modifier.fillMaxWidth()) {
+                        Icon(Icons.Default.Share, contentDescription = null)
+                        Text("  Share sticker")
                     }
                 }
                 Button(onClick = onPick, modifier = Modifier.fillMaxWidth()) {
@@ -186,12 +243,12 @@ private fun CreateScreen(
                 verticalAlignment = Alignment.CenterVertically) {
                 Column {
                     Text("Sticker library", style = MaterialTheme.typography.titleMedium)
-                    Text("$libraryCount images saved on this device")
+                    Text("$libraryCount saved images and stickers")
                 }
                 Button(onClick = onOpenLibrary) { Text("Open") }
             }
         }
-        Text("Next: background removal, sticker cropping, pack builder, animated stickers and WhatsApp's native sticker-pack integration.",
+        Text("This first converter fits the whole image on a transparent canvas. Background removal and WhatsApp pack import are still upcoming.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
