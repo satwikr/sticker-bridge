@@ -121,25 +121,36 @@ fun StickerBridgeApp() {
     LaunchedEffect(Unit) {
         val activity = context as? ComponentActivity
         val incoming = activity?.intent
-        val source = when (incoming?.action) {
-            Intent.ACTION_VIEW -> incoming.data
+        val sources: List<Uri> = when (incoming?.action) {
+            Intent.ACTION_VIEW -> listOfNotNull(incoming.data)
             Intent.ACTION_SEND -> {
                 @Suppress("DEPRECATION")
-                incoming.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)
+                listOfNotNull(incoming.getParcelableExtra<Uri>(Intent.EXTRA_STREAM))
             }
-            else -> null
+            Intent.ACTION_SEND_MULTIPLE -> {
+                @Suppress("DEPRECATION")
+                incoming.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM).orEmpty()
+            }
+            else -> emptyList()
         }
-        if (source != null) {
-            importMessage = "Importing sticker pack from ZIP…"
-            val result = runCatching {
-                withContext(Dispatchers.IO) { StickerPackImporter.importZip(context, source) }
+        if (sources.isNotEmpty()) {
+            importMessage = "Importing ${sources.size} ZIP file(s)…"
+            val imported = mutableListOf<StickerPackStore.Pack>()
+            val failures = mutableListOf<String>()
+            for (source in sources) {
+                val result = runCatching {
+                    withContext(Dispatchers.IO) { StickerPackImporter.importZip(context, source) }
+                }
+                result.onSuccess { imported.addAll(it) }
+                    .onFailure { failures += (it.message ?: "One ZIP could not be imported.") }
             }
-            result.onSuccess { packs ->
-                importedPacks = StickerPackStore.all(context)
-                importMessage = "Ready: ${packs.size} new sticker pack(s). WhatsApp will ask you to confirm each pack."
-                packs.firstOrNull()?.let { addPackToWhatsApp(it) }
-            }.onFailure { error ->
-                importMessage = error.message ?: "Could not import this ZIP file."
+            importedPacks = StickerPackStore.all(context)
+            if (imported.isNotEmpty()) {
+                importMessage = "Ready: ${imported.size} new sticker pack(s). WhatsApp will ask you to confirm each pack." +
+                    if (failures.isNotEmpty()) " Some files were skipped: ${failures.joinToString("; ")}" else ""
+                imported.firstOrNull()?.let { addPackToWhatsApp(it) }
+            } else {
+                importMessage = failures.firstOrNull() ?: "Could not import the selected ZIP file(s)."
             }
         }
     }
@@ -181,7 +192,8 @@ fun StickerBridgeApp() {
             FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
         } else uri
         val send = Intent(Intent.ACTION_SEND).apply {
-            type = "image/webp"
+            type = if (uri.scheme == "file") "image/webp"
+                else context.contentResolver.getType(uri) ?: "image/*"
             putExtra(Intent.EXTRA_STREAM, shareUri)
             clipData = android.content.ClipData.newUri(context.contentResolver, "Sticker", shareUri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
