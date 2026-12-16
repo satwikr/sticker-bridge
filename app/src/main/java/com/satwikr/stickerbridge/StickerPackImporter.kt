@@ -32,22 +32,38 @@ object StickerPackImporter {
         val availableSlots = (MAX_PACKS - StickerPackStore.all(context).size).coerceAtLeast(0)
         require(availableSlots > 0) { "Remove an existing pack before importing another." }
         val temp = File(context.cacheDir, "image-import-${UUID.randomUUID()}").apply { mkdirs() }
+        val createdPackIds = mutableListOf<String>()
         try {
             val files = sources.mapIndexed { index, uri ->
                 val destination = File(temp, "image_${index + 1}.img")
                 val input = context.contentResolver.openInputStream(uri)
                     ?: error("Could not open image ${index + 1}.")
-                input.use { source -> FileOutputStream(destination).use { source.copyTo(it) } }
+                input.use { source -> FileOutputStream(destination).use { output ->
+                    val buffer = ByteArray(8192)
+                    var total = 0L
+                    while (true) {
+                        val read = source.read(buffer)
+                        if (read < 0) break
+                        total += read
+                        require(total <= MAX_UNPACKED_BYTES) { "Shared images exceed the 50 MB import limit." }
+                        output.write(buffer, 0, read)
+                    }
+                } }
                 destination
             }
             val packs = mutableListOf<StickerPackStore.Pack>()
-            for ((index, chunk) in partitionIntoPacks(files).withIndex()) {
-                if (packs.size >= availableSlots) break
+            val chunks = partitionIntoPacks(files)
+            require(chunks.size <= availableSlots) { "This import needs ${chunks.size} pack slots, but only ${availableSlots} are available." }
+            for ((index, chunk) in chunks.withIndex()) {
                 val entries = chunk.map { Triple(it.name, it, listOf("🙂")) }
-                packs += buildPack(context,
-                    if (index == 0) packName else "$packName ${index + 1}", entries, false)
+                val pack = buildPack(context, if (index == 0) packName else "$packName ${index + 1}", entries, false)
+                packs += pack
+                createdPackIds += pack.id
             }
             return packs
+        } catch (error: Throwable) {
+            createdPackIds.forEach { StickerPackStore.delete(context, it) }
+            throw error
         } finally {
             temp.deleteRecursively()
         }
@@ -55,6 +71,7 @@ object StickerPackImporter {
 
     fun importZip(context: Context, source: Uri): List<StickerPackStore.Pack> {
         val temp = File(context.cacheDir, "zip-import-${UUID.randomUUID()}").apply { mkdirs() }
+        val createdPackIds = mutableListOf<String>()
         try {
             val files = linkedMapOf<String, File>()
             val extractedFiles = mutableListOf<File>()
@@ -121,8 +138,10 @@ object StickerPackImporter {
                         val packName = sourcePack.optString("name", "Imported stickers")
                         for ((part, chunk) in partitionIntoPacks(names).withIndex()) {
                             if (imported.size >= availableSlots) break
-                            imported += buildPack(context,
+                            val pack = buildPack(context,
                                 if (part == 0) packName else "$packName ${part + 1}", chunk, animated)
+                            imported += pack
+                            createdPackIds += pack.id
                         }
                     }
                 }
@@ -146,7 +165,9 @@ object StickerPackImporter {
                         val entries = chunk.map { file -> Triple(file.name, file, listOf("🙂")) }
                         packNumber++
                         val packName = if (packNumber == 1) "Imported stickers" else "Imported stickers $packNumber"
-                        imported += buildPack(context, packName, entries, animated)
+                        val pack = buildPack(context, packName, entries, animated)
+                        imported += pack
+                        createdPackIds += pack.id
                     }
                 }
             }
@@ -154,6 +175,9 @@ object StickerPackImporter {
                 "No valid packs were found. Each WhatsApp pack needs at least 3 supported stickers."
             }
             return imported
+        } catch (error: Throwable) {
+            createdPackIds.forEach { StickerPackStore.delete(context, it) }
+            throw error
         } finally {
             temp.deleteRecursively()
         }
