@@ -6,10 +6,10 @@ Sticker Bridge is an Android app for turning sticker images and ZIP packs into W
 
 - Open ZIP files from Android apps using **Open with Sticker Bridge**.
 - Receive one or multiple ZIPs and shared images.
-- Import WhatsApp-style `contents.json` sticker packs and ordinary ZIPs containing PNG, JPEG, or WebP images.
+- Import WhatsApp-style `contents.json` sticker packs and ordinary ZIPs containing PNG, JPEG, WebP, or GIF images.
 - Import three or more shared images directly as a sticker pack.
 - Convert static images to transparent 512×512 WebP stickers under WhatsApp's 100 KB limit.
-- Preserve supported animated WebP files in animated packs.
+- Convert GIF animations to animated WebP and preserve supported animated WebP files.
 - Enforce WhatsApp pack sizes and separate static from animated stickers.
 - Store packs locally and expose them through the WhatsApp sticker ContentProvider contract.
 - Launch WhatsApp's official add-pack confirmation flow.
@@ -19,7 +19,7 @@ Sticker Bridge is an Android app for turning sticker images and ZIP packs into W
 
 ## Current limitations
 
-- GIF and video to animated WebP conversion is not implemented; animated WebP input is supported.
+- Video to animated WebP conversion is not implemented; GIF and animated WebP input are supported.
 - On-device segmentation targets people, not arbitrary objects.
 - The cloud option uses remove.bg, not a Gemini model. It requires a separate remove.bg API key.
 - AI text-to-sticker generation is not implemented.
