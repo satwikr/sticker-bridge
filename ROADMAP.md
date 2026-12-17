@@ -19,7 +19,8 @@ This roadmap is for incremental, low-risk improvements after the maintainer-conf
 
 ### 2. Importer hardening
 - [ ] Add automated tests for valid WhatsApp-style contents.json archives, ordinary ZIPs, multiple archives, duplicate names, unsupported files and empty archives.
-- [ ] Defend against malformed archives, path traversal, ZIP bombs, oversized entries, excessive file counts and decompression/memory exhaustion.
+- [x] Reject unsafe ZIP entry paths (absolute paths, Windows drive paths and parent-directory traversal) and cover them with unit tests.
+- [ ] Defend against malformed archives, ZIP bombs, oversized entries, excessive file counts and decompression/memory exhaustion.
 - [ ] Improve actionable error messages while keeping partial successful imports recoverable.
 - [ ] Verify Android Sharesheet handling for ACTION_VIEW, ACTION_SEND and ACTION_SEND_MULTIPLE across common file providers and MIME types.
 
