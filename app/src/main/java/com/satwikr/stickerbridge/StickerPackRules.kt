@@ -8,7 +8,7 @@ internal object StickerPackRules {
      */
     fun safeZipEntryPath(entryName: String): String {
         val normalized = entryName.replace('\\', '/')
-        require(normalized.isNotBlank() && '\u0000' !in normalized) {
+        require(normalized.isNotBlank() && normalized.none { it.code < 0x20 || it.code == 0x7f }) {
             "The ZIP contains an invalid file path."
         }
         require(!normalized.startsWith("/") && !normalized.matches(Regex("^[A-Za-z]:.*")) &&
