@@ -2,7 +2,7 @@
 
 **Turn sticker packs created or collected with Gemini into WhatsApp-ready sticker packs—directly on Android.**
 
-Sticker Bridge is a lightweight Android app that takes the friction out of moving stickers from AI-assisted creation tools and other apps into WhatsApp. Share a supported ZIP (or a selection of sticker images) from Android, review the pack, and hand it to WhatsApp using WhatsApp's supported sticker-pack ContentProvider and add-pack confirmation flow.
+Sticker Bridge exists because Gemini does not currently provide a built-in, ChatGPT-style flow for importing sticker packs directly into WhatsApp. Gemini can help create sticker artwork, but getting that artwork from a ZIP into WhatsApp still takes manual extraction, conversion and pack-import steps. Sticker Bridge fills that gap: share a supported ZIP from Gemini (or another Android app), prepare the stickers on-device, and hand the packs to WhatsApp through its supported import flow. It is an independent companion app—not an official Google, Gemini, OpenAI or WhatsApp product. Share a supported ZIP (or a selection of sticker images) from Android, review the pack, and hand it to WhatsApp using WhatsApp's supported sticker-pack ContentProvider and add-pack confirmation flow.
 
 ## The problem
 
@@ -41,6 +41,31 @@ The optional cloud background-removal option uses **remove.bg**, not Gemini. It 
 
 Gemini is an optional upstream way to create or obtain sticker images and ZIP packs. Sticker Bridge does not require a Gemini API key and does not claim to generate sticker artwork with Gemini itself.
 
+## Download and install
+
+No computer is required. The project currently distributes a GitHub Actions build artifact (a debug APK), rather than a Play Store listing.
+
+1. Open the [GitHub Actions page](https://github.com/satwikr/sticker-bridge/actions).
+2. Open the latest successful **Android APK** run on the `main` branch.
+3. In **Artifacts**, download `sticker-bridge-debug-apk`.
+4. Open the downloaded ZIP on the Android phone and extract `app-debug.apk`.
+5. Tap the APK to install. If Android asks, allow your browser or file manager to install unknown apps, then return to the installer.
+6. Open Sticker Bridge. To use it with Gemini, share a supported ZIP from Gemini and choose Sticker Bridge from Android's share sheet. Review the pack and confirm **Add to WhatsApp** in WhatsApp.
+
+Only install APKs downloaded from this repository's Actions runs or a future signed release linked here. A debug artifact is intended for testing and may show Android's normal sideloading warnings.
+
+## Project layout and sticker-pack format
+
+This is a conventional Android Gradle project, not a loose collection of files to copy into an `assets` folder:
+
+- `app/src/main/java/com/satwikr/stickerbridge/` — Kotlin app code, ZIP importer, image processors, local pack store and WhatsApp ContentProvider.
+- `app/src/main/res/` — Android resources such as XML provider paths.
+- `app/src/test/` — unit tests.
+- `app/build.gradle.kts` — Android SDK, version, ABI and dependency configuration.
+- `.github/workflows/android.yml` — automated test and APK build workflow.
+
+For incoming WhatsApp-style sticker ZIPs, the app understands the `contents.json` pack metadata convention. Imported packs are processed and stored in the app's private on-device storage; they are not shipped as bundled app assets. The ContentProvider exposes prepared packs to WhatsApp when the user chooses to add them.
+
 ## Supported inputs and limitations
 
 - ZIP archives with WhatsApp-style `contents.json` metadata or ordinary supported image files.
@@ -55,7 +80,7 @@ Gemini is an optional upstream way to create or obtain sticker images and ZIP pa
 
 The project is an Android app built with Kotlin and Jetpack Compose.
 
-- Minimum Android SDK: 23
+- Minimum Android SDK: 23 (Android 6.0+; actual feature compatibility depends on device and WhatsApp version)
 - Target Android SDK: 35
 - Java: 17
 - Gradle wrapper: 8.9
@@ -75,13 +100,9 @@ app/build/outputs/apk/debug/app-debug.apk
 
 ### GitHub Actions
 
-The **Android APK** workflow runs unit tests and builds the debug APK on pushes to `main`. It uploads the APK as the `sticker-bridge-debug-apk` artifact for 90 days.
+The **Android APK** workflow runs unit tests and builds the debug APK on pushes to `main`. It uploads the APK as the `sticker-bridge-debug-apk` artifact for 90 days. The build is configured to package the native ABIs supplied by its dependencies rather than restricting the APK to the maintainer's Pixel. This is intended to cover common recent Android phones and tablets; it is not a claim that every device has been individually tested.
 
-To download it without a computer:
-
-1. Open this repository on GitHub.
-2. Go to **Actions** and select a successful **Android APK** run.
-3. Download the `sticker-bridge-debug-apk` artifact.
+To download it without a computer, follow the steps in [Download and install](#download-and-install).
 
 ## Tech stack
 
@@ -93,9 +114,11 @@ To download it without a computer:
 - Android Keystore
 - Gradle and GitHub Actions
 
-## Project status
+## Project status and compatibility
 
-The core ZIP/image-to-WhatsApp workflow has been exercised successfully on an Android device by the project maintainer. This project is designed around the practical Android share-to-import experience, not just successful APK compilation.
+The core ZIP/image-to-WhatsApp workflow has been exercised successfully on the maintainer's Android device. The project targets Android 6.0+ and now builds without a Pixel-only ABI restriction, allowing Gradle to package the native architectures actually provided by dependencies. Most current mainstream Android phones use ARM64, but compatibility still depends on the device, OS, native dependency support and WhatsApp version. The project has not been certified on every model; additional device testing is part of the roadmap.
+
+The debug APK is available from Actions as described above. A signed, versioned public release is a separate distribution milestone.
 
 ## License
 
