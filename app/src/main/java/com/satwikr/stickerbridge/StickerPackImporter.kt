@@ -103,10 +103,7 @@ object StickerPackImporter {
                     val entry = zip.nextEntry ?: break
                     count++
                     require(count <= MAX_ENTRIES) { "This ZIP contains too many files." }
-                    val rawName = entry.name.replace('\\', '/')
-                    require(!rawName.startsWith("/") && rawName.split('/').none { it == ".." }) {
-                        "The ZIP contains an unsafe file path."
-                    }
+                    val rawName = StickerPackRules.safeZipEntryPath(entry.name)
                     if (!entry.isDirectory) {
                         val name = rawName.substringAfterLast('/').takeIf { it.isNotBlank() } ?: continue
                         val destination = File(temp, "${count}_${safeName(name)}")
