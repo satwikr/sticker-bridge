@@ -2,6 +2,21 @@ package com.satwikr.stickerbridge
 
 /** Pure WhatsApp sticker-pack sizing rules, kept separate so they can be unit tested. */
 internal object StickerPackRules {
+    /**
+     * Validates and normalizes an archive entry path before it is used for lookup.
+     * Entries are extracted to generated filenames, but unsafe archive paths are rejected.
+     */
+    fun safeZipEntryPath(entryName: String): String {
+        val normalized = entryName.replace('\\', '/')
+        require(normalized.isNotBlank() && '\u0000' !in normalized) {
+            "The ZIP contains an invalid file path."
+        }
+        require(!normalized.startsWith("/") && !normalized.matches(Regex("^[A-Za-z]:.*")) &&
+            normalized.split('/').none { it == ".." }) {
+            "The ZIP contains an unsafe file path."
+        }
+        return normalized
+    }
     fun <T> partitionIntoPacks(items: List<T>): List<List<T>> {
         val chunks = items.chunked(30).toMutableList()
         if (chunks.size > 1 && chunks.last().size in 1..2) {
