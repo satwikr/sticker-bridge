@@ -31,6 +31,15 @@ class StickerPackRulesTest {
     fun safeZipEntryPathRejectsEmptyPaths() {
         StickerPackRules.safeZipEntryPath(" ")
     }
+    @Test(expected = IllegalArgumentException::class)
+    fun safeZipEntryPathRejectsEmbeddedNullCharacter() {
+        StickerPackRules.safeZipEntryPath("stickers/one\u0000.webp")
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun safeZipEntryPathRejectsControlCharacters() {
+        StickerPackRules.safeZipEntryPath("stickers/one\n.webp")
+    }
     @Test fun threeItemsMakeOneMinimumPack() {
         assertEquals(listOf(3), StickerPackRules.partitionIntoPacks((1..3).toList()).map { it.size })
     }
