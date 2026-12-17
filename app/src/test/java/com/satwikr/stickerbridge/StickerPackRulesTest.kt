@@ -4,6 +4,33 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class StickerPackRulesTest {
+    @Test fun safeZipEntryPathNormalizesWindowsSeparators() {
+        assertEquals("stickers/one.webp", StickerPackRules.safeZipEntryPath("stickers\\one.webp"))
+    }
+
+    @Test fun safeZipEntryPathAllowsNestedRelativeFiles() {
+        assertEquals("pack/stickers/one.webp", StickerPackRules.safeZipEntryPath("pack/stickers/one.webp"))
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun safeZipEntryPathRejectsParentTraversal() {
+        StickerPackRules.safeZipEntryPath("stickers/../../private.webp")
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun safeZipEntryPathRejectsAbsolutePaths() {
+        StickerPackRules.safeZipEntryPath("/private/sticker.webp")
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun safeZipEntryPathRejectsWindowsDrivePaths() {
+        StickerPackRules.safeZipEntryPath("C:\\private\\sticker.webp")
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun safeZipEntryPathRejectsEmptyPaths() {
+        StickerPackRules.safeZipEntryPath(" ")
+    }
     @Test fun threeItemsMakeOneMinimumPack() {
         assertEquals(listOf(3), StickerPackRules.partitionIntoPacks((1..3).toList()).map { it.size })
     }
