@@ -40,6 +40,17 @@ class StickerPackRulesTest {
     fun safeZipEntryPathRejectsControlCharacters() {
         StickerPackRules.safeZipEntryPath("stickers/one\n.webp")
     }
+    @Test fun zipEntryLookupKeyIsLocaleIndependentAndCaseInsensitive() {
+        assertEquals(
+            StickerPackRules.zipEntryLookupKey("Stickers/One.webp"),
+            StickerPackRules.zipEntryLookupKey("stickers/one.WEBP")
+        )
+    }
+
+    @Test fun zipEntryLookupKeyNormalizesWindowsSeparators() {
+        assertEquals("stickers/one.webp", StickerPackRules.zipEntryLookupKey("STICKERS\\one.WEBP"))
+    }
+
     @Test fun threeItemsMakeOneMinimumPack() {
         assertEquals(listOf(3), StickerPackRules.partitionIntoPacks((1..3).toList()).map { it.size })
     }
