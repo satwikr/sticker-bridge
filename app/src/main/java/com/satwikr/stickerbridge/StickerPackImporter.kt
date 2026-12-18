@@ -105,6 +105,8 @@ object StickerPackImporter {
                     require(count <= MAX_ENTRIES) { "This ZIP contains too many files." }
                     val rawName = StickerPackRules.safeZipEntryPath(entry.name)
                     if (!entry.isDirectory) {
+                        val pathKey = StickerPackRules.zipEntryLookupKey(rawName)
+                        require(pathKey !in files) { "The ZIP contains a duplicate file path: $rawName" }
                         val name = rawName.substringAfterLast('/').takeIf { it.isNotBlank() } ?: continue
                         val destination = File(temp, "${count}_${safeName(name)}")
                         FileOutputStream(destination).use { output ->
@@ -118,8 +120,8 @@ object StickerPackImporter {
                             }
                         }
                         extractedFiles += destination
-                        files[rawName.lowercase()] = destination
-                        files.putIfAbsent(name.lowercase(), destination)
+                        files[pathKey] = destination
+                        files.putIfAbsent(name.lowercase(java.util.Locale.ROOT), destination)
                     }
                     zip.closeEntry()
                 }
@@ -141,8 +143,8 @@ object StickerPackImporter {
                     val names = (0 until stickers.length()).mapNotNull { i ->
                         val item = stickers.optJSONObject(i) ?: return@mapNotNull null
                         val fileName = item.optString("image_file").takeIf { it.isNotBlank() } ?: return@mapNotNull null
-                        val normalizedName = fileName.replace('\\', '/').lowercase()
-                        val file = files[normalizedName] ?: files[fileName.substringAfterLast('/').lowercase()] ?: return@mapNotNull null
+                        val normalizedName = fileName.replace('\\', '/').lowercase(java.util.Locale.ROOT)
+                        val file = files[normalizedName] ?: files[fileName.substringAfterLast('/').lowercase(java.util.Locale.ROOT)] ?: return@mapNotNull null
                         val emojisJson = item.optJSONArray("emojis")
                         val emojis = if (emojisJson == null) listOf("🙂") else
                             (0 until emojisJson.length()).map { emojisJson.optString(it) }
