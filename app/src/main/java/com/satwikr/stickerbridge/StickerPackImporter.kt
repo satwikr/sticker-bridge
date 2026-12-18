@@ -93,6 +93,7 @@ object StickerPackImporter {
         val createdPackIds = mutableListOf<String>()
         try {
             val files = linkedMapOf<String, File>()
+            val seenEntryPaths = mutableSetOf<String>()
             val extractedFiles = mutableListOf<File>()
             var totalBytes = 0L
             var count = 0
@@ -106,7 +107,7 @@ object StickerPackImporter {
                     val rawName = StickerPackRules.safeZipEntryPath(entry.name)
                     if (!entry.isDirectory) {
                         val pathKey = StickerPackRules.zipEntryLookupKey(rawName)
-                        require(pathKey !in files) { "The ZIP contains a duplicate file path: $rawName" }
+                        require(seenEntryPaths.add(pathKey)) { "The ZIP contains a duplicate file path: $rawName" }
                         val name = rawName.substringAfterLast('/').takeIf { it.isNotBlank() } ?: continue
                         val destination = File(temp, "${count}_${safeName(name)}")
                         FileOutputStream(destination).use { output ->
