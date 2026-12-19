@@ -144,8 +144,8 @@ object StickerPackImporter {
                     val names = (0 until stickers.length()).mapNotNull { i ->
                         val item = stickers.optJSONObject(i) ?: return@mapNotNull null
                         val fileName = item.optString("image_file").takeIf { it.isNotBlank() } ?: return@mapNotNull null
-                        val normalizedName = fileName.replace('\\', '/').lowercase(java.util.Locale.ROOT)
-                        val file = files[normalizedName] ?: files[fileName.substringAfterLast('/').lowercase(java.util.Locale.ROOT)] ?: return@mapNotNull null
+                        val normalizedName = StickerPackRules.manifestStickerLookupKey(fileName)
+                        val file = files[normalizedName] ?: files[normalizedName.substringAfterLast('/')] ?: return@mapNotNull null
                         val emojisJson = item.optJSONArray("emojis")
                         val emojis = if (emojisJson == null) listOf("🙂") else
                             (0 until emojisJson.length()).map { emojisJson.optString(it) }
