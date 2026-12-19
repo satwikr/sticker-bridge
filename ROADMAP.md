@@ -19,6 +19,7 @@ This roadmap is for incremental, low-risk improvements after the maintainer-conf
 
 ### 2. Importer hardening
 - [ ] Add automated tests for valid WhatsApp-style contents.json archives, ordinary ZIPs, multiple archives, duplicate names, unsupported files and empty archives.
+- [x] Validate manifest-provided sticker paths before ZIP lookup so absolute paths and parent-directory traversal cannot fall through to basename matching.
 - [x] Reject unsafe ZIP entry paths (absolute paths, Windows drive paths, parent-directory traversal and control characters) and cover them with unit tests.
 - [x] Reject duplicate ZIP entry paths (case-insensitive, locale-independent lookup) instead of silently replacing an earlier entry.
 - [ ] Defend against malformed archives, ZIP bombs, oversized entries, excessive file counts and decompression/memory exhaustion.
