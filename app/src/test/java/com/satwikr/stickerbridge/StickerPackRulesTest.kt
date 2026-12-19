@@ -51,6 +51,24 @@ class StickerPackRulesTest {
         assertEquals("stickers/one.webp", StickerPackRules.zipEntryLookupKey("STICKERS\\one.WEBP"))
     }
 
+    @Test fun manifestStickerLookupKeyNormalizesRelativePaths() {
+        assertEquals("stickers/one.webp", StickerPackRules.manifestStickerLookupKey("Stickers\\one.WEBP"))
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun manifestStickerLookupKeyRejectsParentTraversal() {
+        StickerPackRules.manifestStickerLookupKey("../../outside.webp")
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun manifestStickerLookupKeyRejectsAbsolutePaths() {
+        StickerPackRules.manifestStickerLookupKey("/outside.webp")
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun manifestStickerLookupKeyRejectsEmptyBasename() {
+        StickerPackRules.manifestStickerLookupKey("stickers/")
+    }
     @Test fun threeItemsMakeOneMinimumPack() {
         assertEquals(listOf(3), StickerPackRules.partitionIntoPacks((1..3).toList()).map { it.size })
     }
