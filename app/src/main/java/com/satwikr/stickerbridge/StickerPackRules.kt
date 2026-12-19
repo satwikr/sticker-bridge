@@ -19,6 +19,11 @@ internal object StickerPackRules {
     }
     /** Uses locale-independent matching for ZIP paths on every Android device. */
     fun zipEntryLookupKey(entryName: String): String = safeZipEntryPath(entryName).lowercase(java.util.Locale.ROOT)
+
+    /** Validates a manifest-provided sticker path before archive lookup. */
+    fun manifestStickerLookupKey(fileName: String): String = zipEntryLookupKey(fileName).also {
+        require(it.isNotBlank() && !it.endsWith('/')) { "The ZIP manifest contains an invalid sticker path." }
+    }
     fun <T> partitionIntoPacks(items: List<T>): List<List<T>> {
         val chunks = items.chunked(30).toMutableList()
         if (chunks.size > 1 && chunks.last().size in 1..2) {
