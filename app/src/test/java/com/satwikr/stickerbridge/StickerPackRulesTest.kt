@@ -40,6 +40,18 @@ class StickerPackRulesTest {
     fun safeZipEntryPathRejectsControlCharacters() {
         StickerPackRules.safeZipEntryPath("stickers/one\n.webp")
     }
+
+    @Test fun safeZipEntryPathNormalizesDotSegmentsAndRepeatedSeparators() {
+        assertEquals("stickers/one.webp", StickerPackRules.safeZipEntryPath("./stickers//./one.webp"))
+    }
+
+    @Test fun zipEntryLookupKeyTreatsPathAliasesAsDuplicates() {
+        assertEquals(
+            StickerPackRules.zipEntryLookupKey("./Stickers//One.webp"),
+            StickerPackRules.zipEntryLookupKey("stickers/one.WEBP")
+        )
+    }
+
     @Test fun zipEntryLookupKeyIsLocaleIndependentAndCaseInsensitive() {
         assertEquals(
             StickerPackRules.zipEntryLookupKey("Stickers/One.webp"),
