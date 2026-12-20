@@ -15,7 +15,11 @@ internal object StickerPackRules {
             normalized.split('/').none { it == ".." }) {
             "The ZIP contains an unsafe file path."
         }
-        return normalized
+        // ZIPs commonly contain "./" prefixes or repeated separators. Collapse
+        // those aliases so lookup and duplicate-path checks use one canonical key.
+        val segments = normalized.split('/').filter { it.isNotEmpty() && it != "." }
+        require(segments.isNotEmpty()) { "The ZIP contains an invalid file path." }
+        return segments.joinToString("/")
     }
     /** Uses locale-independent matching for ZIP paths on every Android device. */
     fun zipEntryLookupKey(entryName: String): String = safeZipEntryPath(entryName).lowercase(java.util.Locale.ROOT)
