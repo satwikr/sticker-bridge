@@ -25,8 +25,15 @@ internal object StickerPackRules {
     fun zipEntryLookupKey(entryName: String): String = safeZipEntryPath(entryName).lowercase(java.util.Locale.ROOT)
 
     /** Validates a manifest-provided sticker path before archive lookup. */
-    fun manifestStickerLookupKey(fileName: String): String = zipEntryLookupKey(fileName).also {
-        require(it.isNotBlank() && !it.endsWith('/')) { "The ZIP manifest contains an invalid sticker path." }
+    fun manifestStickerLookupKey(fileName: String): String {
+        // Validate the final component before canonicalization removes trailing separators
+        // and dot segments; otherwise "stickers/" could become a valid-looking directory key.
+        val manifestPath = fileName.replace('\\', '/')
+        val finalSegment = manifestPath.substringAfterLast('/')
+        require(manifestPath.isNotBlank() && finalSegment.isNotBlank() && finalSegment != ".") {
+            "The ZIP manifest contains an invalid sticker path."
+        }
+        return zipEntryLookupKey(fileName)
     }
     fun <T> partitionIntoPacks(items: List<T>): List<List<T>> {
         val chunks = items.chunked(30).toMutableList()
