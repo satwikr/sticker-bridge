@@ -81,6 +81,11 @@ class StickerPackRulesTest {
     fun manifestStickerLookupKeyRejectsEmptyBasename() {
         StickerPackRules.manifestStickerLookupKey("stickers/")
     }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun manifestStickerLookupKeyRejectsDotAsFinalPathComponent() {
+        StickerPackRules.manifestStickerLookupKey("stickers/.")
+    }
     @Test fun threeItemsMakeOneMinimumPack() {
         assertEquals(listOf(3), StickerPackRules.partitionIntoPacks((1..3).toList()).map { it.size })
     }
