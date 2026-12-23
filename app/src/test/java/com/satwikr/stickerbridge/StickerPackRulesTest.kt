@@ -78,6 +78,11 @@ class StickerPackRulesTest {
     }
 
     @Test(expected = IllegalArgumentException::class)
+    fun manifestStickerLookupKeyRejectsWindowsDrivePaths() {
+        StickerPackRules.manifestStickerLookupKey("C:\\\\outside\\\\sticker.webp")
+    }
+
+    @Test(expected = IllegalArgumentException::class)
     fun manifestStickerLookupKeyRejectsEmptyBasename() {
         StickerPackRules.manifestStickerLookupKey("stickers/")
     }
