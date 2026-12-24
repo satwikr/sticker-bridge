@@ -91,6 +91,14 @@ class StickerPackRulesTest {
     fun manifestStickerLookupKeyRejectsDotAsFinalPathComponent() {
         StickerPackRules.manifestStickerLookupKey("stickers/.")
     }
+
+    @Test fun manifestStickerLookupKeyNormalizesDotAndRepeatedSeparatorAliases() {
+        assertEquals(
+            StickerPackRules.manifestStickerLookupKey("stickers/one.webp"),
+            StickerPackRules.manifestStickerLookupKey("./stickers//./one.webp")
+        )
+    }
+
     @Test fun threeItemsMakeOneMinimumPack() {
         assertEquals(listOf(3), StickerPackRules.partitionIntoPacks((1..3).toList()).map { it.size })
     }
