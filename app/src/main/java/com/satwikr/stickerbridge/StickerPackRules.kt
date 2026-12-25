@@ -35,6 +35,15 @@ internal object StickerPackRules {
         }
         return zipEntryLookupKey(fileName)
     }
+    /** Adds an uncompressed byte count without allowing negative values or Long overflow. */
+    fun checkedUnpackedTotal(currentBytes: Long, addedBytes: Long, maximumBytes: Long): Long {
+        require(currentBytes >= 0L && addedBytes >= 0L && maximumBytes >= 0L &&
+            currentBytes <= maximumBytes && addedBytes <= maximumBytes - currentBytes) {
+            "The uncompressed import exceeds its size limit."
+        }
+        return currentBytes + addedBytes
+    }
+
     fun <T> partitionIntoPacks(items: List<T>): List<List<T>> {
         val chunks = items.chunked(30).toMutableList()
         if (chunks.size > 1 && chunks.last().size in 1..2) {
