@@ -99,6 +99,25 @@ class StickerPackRulesTest {
         )
     }
 
+    @Test fun checkedUnpackedTotalAcceptsExactLimit() {
+        assertEquals(50L, StickerPackRules.checkedUnpackedTotal(30L, 20L, 50L))
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun checkedUnpackedTotalRejectsLimitOverflow() {
+        StickerPackRules.checkedUnpackedTotal(49L, 2L, 50L)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun checkedUnpackedTotalRejectsNegativeIncrement() {
+        StickerPackRules.checkedUnpackedTotal(10L, -1L, 50L)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun checkedUnpackedTotalRejectsLongOverflow() {
+        StickerPackRules.checkedUnpackedTotal(Long.MAX_VALUE, 1L, Long.MAX_VALUE)
+    }
+
     @Test fun threeItemsMakeOneMinimumPack() {
         assertEquals(listOf(3), StickerPackRules.partitionIntoPacks((1..3).toList()).map { it.size })
     }
