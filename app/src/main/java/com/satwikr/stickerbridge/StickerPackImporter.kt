@@ -52,8 +52,9 @@ object StickerPackImporter {
                         val read = source.read(buffer)
                         if (read < 0) break
                         total += read
-                        totalImageBytes += read
-                        require(totalImageBytes <= MAX_UNPACKED_BYTES) { "Shared images exceed the 50 MB total import limit." }
+                        totalImageBytes = StickerPackRules.checkedUnpackedTotal(
+                            totalImageBytes, read.toLong(), MAX_UNPACKED_BYTES
+                        )
                         output.write(buffer, 0, read)
                     }
                 } }
@@ -115,8 +116,9 @@ object StickerPackImporter {
                             while (true) {
                                 val read = zip.read(buffer)
                                 if (read < 0) break
-                                totalBytes += read
-                                require(totalBytes <= MAX_UNPACKED_BYTES) { "The uncompressed ZIP is larger than 50 MB." }
+                                totalBytes = StickerPackRules.checkedUnpackedTotal(
+                                    totalBytes, read.toLong(), MAX_UNPACKED_BYTES
+                                )
                                 output.write(buffer, 0, read)
                             }
                         }
