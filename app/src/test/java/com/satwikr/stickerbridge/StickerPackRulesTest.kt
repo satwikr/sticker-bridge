@@ -31,6 +31,11 @@ class StickerPackRulesTest {
     fun safeZipEntryPathRejectsEmptyPaths() {
         StickerPackRules.safeZipEntryPath(" ")
     }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun safeZipEntryPathRejectsPathsContainingOnlyDotSegments() {
+        StickerPackRules.safeZipEntryPath("././")
+    }
     @Test(expected = IllegalArgumentException::class)
     fun safeZipEntryPathRejectsEmbeddedNullCharacter() {
         StickerPackRules.safeZipEntryPath("stickers/one\u0000.webp")
@@ -106,6 +111,11 @@ class StickerPackRulesTest {
     @Test(expected = IllegalArgumentException::class)
     fun checkedUnpackedTotalRejectsLimitOverflow() {
         StickerPackRules.checkedUnpackedTotal(49L, 2L, 50L)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun checkedUnpackedTotalRejectsCurrentTotalAlreadyAboveLimit() {
+        StickerPackRules.checkedUnpackedTotal(51L, 0L, 50L)
     }
 
     @Test(expected = IllegalArgumentException::class)
