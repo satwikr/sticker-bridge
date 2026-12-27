@@ -73,6 +73,11 @@ class StickerPackRulesTest {
     }
 
     @Test(expected = IllegalArgumentException::class)
+    fun manifestStickerLookupKeyRejectsBlankPath() {
+        StickerPackRules.manifestStickerLookupKey("   ")
+    }
+
+    @Test(expected = IllegalArgumentException::class)
     fun manifestStickerLookupKeyRejectsParentTraversal() {
         StickerPackRules.manifestStickerLookupKey("../../outside.webp")
     }
