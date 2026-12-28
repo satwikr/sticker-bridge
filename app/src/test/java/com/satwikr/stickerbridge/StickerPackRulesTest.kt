@@ -129,6 +129,16 @@ class StickerPackRulesTest {
     }
 
     @Test(expected = IllegalArgumentException::class)
+    fun checkedUnpackedTotalRejectsNegativeCurrentTotal() {
+        StickerPackRules.checkedUnpackedTotal(-1L, 0L, 50L)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun checkedUnpackedTotalRejectsNegativeMaximum() {
+        StickerPackRules.checkedUnpackedTotal(0L, 0L, -1L)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
     fun checkedUnpackedTotalRejectsLongOverflow() {
         StickerPackRules.checkedUnpackedTotal(Long.MAX_VALUE, 1L, Long.MAX_VALUE)
     }
