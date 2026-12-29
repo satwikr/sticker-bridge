@@ -170,7 +170,7 @@ object StickerPackImporter {
             } else {
                 val images = extractedFiles.filter { file ->
                     val originalName = file.name.substringAfter('_')
-                    originalName.substringAfterLast('.').lowercase() in setOf("png", "jpg", "jpeg", "webp", "gif") &&
+                    StickerPackRules.isSupportedStickerImageName(originalName) &&
                         !originalName.startsWith("tray", true) &&
                         !originalName.startsWith("._") &&
                         !originalName.equals(".DS_Store", true)

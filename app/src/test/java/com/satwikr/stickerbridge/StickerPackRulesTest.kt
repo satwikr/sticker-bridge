@@ -1,6 +1,8 @@
 package com.satwikr.stickerbridge
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class StickerPackRulesTest {
@@ -36,6 +38,7 @@ class StickerPackRulesTest {
     fun safeZipEntryPathRejectsPathsContainingOnlyDotSegments() {
         StickerPackRules.safeZipEntryPath("././")
     }
+
     @Test(expected = IllegalArgumentException::class)
     fun safeZipEntryPathRejectsEmbeddedNullCharacter() {
         StickerPackRules.safeZipEntryPath("stickers/one\u0000.webp")
@@ -107,6 +110,19 @@ class StickerPackRulesTest {
             StickerPackRules.manifestStickerLookupKey("stickers/one.webp"),
             StickerPackRules.manifestStickerLookupKey("./stickers//./one.webp")
         )
+    }
+
+    @Test fun supportedStickerImageNamesAcceptAllDocumentedExtensionsCaseInsensitively() {
+        listOf("sticker.png", "sticker.jpg", "sticker.jpeg", "sticker.webp", "sticker.gif",
+            "STICKER.PNG", "STICKER.JPEG", "STICKER.WEBP").forEach {
+            assertTrue("$it should be supported", StickerPackRules.isSupportedStickerImageName(it))
+        }
+    }
+
+    @Test fun supportedStickerImageNamesRejectNonImagesAndMissingExtensions() {
+        listOf("notes.txt", "sticker", ".DS_Store", "sticker.svg", "sticker.webp.exe").forEach {
+            assertFalse("$it should not be supported", StickerPackRules.isSupportedStickerImageName(it))
+        }
     }
 
     @Test fun checkedUnpackedTotalAcceptsExactLimit() {

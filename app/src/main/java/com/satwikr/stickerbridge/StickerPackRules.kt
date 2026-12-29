@@ -1,6 +1,6 @@
 package com.satwikr.stickerbridge
 
-/** Pure WhatsApp sticker-pack sizing rules, kept separate so they can be unit tested. */
+/** Pure WhatsApp sticker-pack sizing and archive rules, kept separate so they can be unit tested. */
 internal object StickerPackRules {
     /**
      * Validates and normalizes an archive entry path before it is used for lookup.
@@ -15,19 +15,17 @@ internal object StickerPackRules {
             normalized.split('/').none { it == ".." }) {
             "The ZIP contains an unsafe file path."
         }
-        // ZIPs commonly contain "./" prefixes or repeated separators. Collapse
-        // those aliases so lookup and duplicate-path checks use one canonical key.
         val segments = normalized.split('/').filter { it.isNotEmpty() && it != "." }
         require(segments.isNotEmpty()) { "The ZIP contains an invalid file path." }
         return segments.joinToString("/")
     }
+
     /** Uses locale-independent matching for ZIP paths on every Android device. */
-    fun zipEntryLookupKey(entryName: String): String = safeZipEntryPath(entryName).lowercase(java.util.Locale.ROOT)
+    fun zipEntryLookupKey(entryName: String): String =
+        safeZipEntryPath(entryName).lowercase(java.util.Locale.ROOT)
 
     /** Validates a manifest-provided sticker path before archive lookup. */
     fun manifestStickerLookupKey(fileName: String): String {
-        // Validate the final component before canonicalization removes trailing separators
-        // and dot segments; otherwise "stickers/" could become a valid-looking directory key.
         val manifestPath = fileName.replace('\\', '/')
         val finalSegment = manifestPath.substringAfterLast('/')
         require(manifestPath.isNotBlank() && finalSegment.isNotBlank() && finalSegment != ".") {
@@ -35,6 +33,13 @@ internal object StickerPackRules {
         }
         return zipEntryLookupKey(fileName)
     }
+
+    /** Recognizes the image extensions accepted by the plain-ZIP importer. */
+    fun isSupportedStickerImageName(fileName: String): Boolean {
+        val extension = fileName.substringAfterLast('.', "").lowercase(java.util.Locale.ROOT)
+        return extension in SUPPORTED_IMAGE_EXTENSIONS
+    }
+
     /** Adds an uncompressed byte count without allowing negative values or Long overflow. */
     fun checkedUnpackedTotal(currentBytes: Long, addedBytes: Long, maximumBytes: Long): Long {
         require(currentBytes >= 0L && addedBytes >= 0L && maximumBytes >= 0L &&
@@ -59,4 +64,6 @@ internal object StickerPackRules {
         }
         return chunks
     }
+
+    private val SUPPORTED_IMAGE_EXTENSIONS = setOf("png", "jpg", "jpeg", "webp", "gif")
 }
