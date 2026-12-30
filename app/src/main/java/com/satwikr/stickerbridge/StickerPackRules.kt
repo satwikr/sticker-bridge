@@ -36,7 +36,7 @@ internal object StickerPackRules {
 
     /** Recognizes the image extensions accepted by the plain-ZIP importer. */
     fun isSupportedStickerImageName(fileName: String): Boolean {
-        val baseName = fileName.substringAfterLast('/').substringAfterLast('\\\\')
+        val baseName = fileName.replace('\\', '/').substringAfterLast('/')
         val extensionSeparator = baseName.lastIndexOf('.')
         if (extensionSeparator <= 0 || extensionSeparator == baseName.lastIndex) return false
         val extension = baseName.substring(extensionSeparator + 1).lowercase(java.util.Locale.ROOT)
