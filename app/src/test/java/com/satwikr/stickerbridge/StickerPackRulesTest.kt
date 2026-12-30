@@ -120,7 +120,7 @@ class StickerPackRulesTest {
     }
 
     @Test fun supportedStickerImageNamesRejectNonImagesAndMissingExtensions() {
-        listOf("notes.txt", "sticker", ".DS_Store", "sticker.svg", "sticker.webp.exe").forEach {
+        listOf("notes.txt", "sticker", ".DS_Store", ".png", "folder/.webp", "sticker.svg", "sticker.webp.exe").forEach {
             assertFalse("$it should not be supported", StickerPackRules.isSupportedStickerImageName(it))
         }
     }
