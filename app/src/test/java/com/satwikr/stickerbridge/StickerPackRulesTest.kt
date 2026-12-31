@@ -49,6 +49,11 @@ class StickerPackRulesTest {
         StickerPackRules.safeZipEntryPath("stickers/one\n.webp")
     }
 
+    @Test(expected = IllegalArgumentException::class)
+    fun safeZipEntryPathRejectsC1ControlCharacters() {
+        StickerPackRules.safeZipEntryPath("stickers/one\u0085.webp")
+    }
+
     @Test fun safeZipEntryPathNormalizesDotSegmentsAndRepeatedSeparators() {
         assertEquals("stickers/one.webp", StickerPackRules.safeZipEntryPath("./stickers//./one.webp"))
     }
